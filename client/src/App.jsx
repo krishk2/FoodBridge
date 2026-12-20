@@ -14,6 +14,7 @@ import SkeletonCard from './components/SkeletonCard.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
 import GoogleSignInButton from './components/GoogleSignInButton.jsx';
+import { PickupMap, LocationPickerMap, AllListingsMap } from './components/PickupMap.jsx';
 import {
   categories,
   foodTypes,
@@ -87,8 +88,11 @@ function Nav() {
           <Link to="/listings" onClick={close}>
             Mess Board
           </Link>
+          <Link to="/map" onClick={close}>
+            Map
+          </Link>
           <Link to="/predict" onClick={close}>
-            Estimator
+            ML Estimator
           </Link>
           <Link to="/about" onClick={close}>
             About & FAQ
@@ -599,6 +603,14 @@ function Detail() {
         </div>
       )}
 
+      <PickupMap
+        lat={listing.location?.lat}
+        lng={listing.location?.lng}
+        title={listing.title}
+        address={listing.pickupLocation}
+        city={listing.city}
+      />
+
       {(isOwner || isClaimer) && (listing.status === 'claimed' || listing.status === 'completed') && (
         <PickupChat listingId={id} userId={userId} />
       )}
@@ -828,6 +840,7 @@ function ListingForm({ mode = 'create' }) {
   const toast = useToast();
   const [selectedTags, setSelectedTags] = useState([]);
   const [imageUrl, setImageUrl] = useState('/images/pappu-rice.jpg');
+  const [location, setLocation] = useState(null);
   const [initial, setInitial] = useState(null);
   const [loading, setLoading] = useState(mode === 'edit');
   const [error, setError] = useState('');
@@ -840,6 +853,9 @@ function ListingForm({ mode = 'create' }) {
         setInitial(res.listing);
         setSelectedTags(res.listing.dietaryTags || []);
         if (res.listing.imageUrl) setImageUrl(res.listing.imageUrl);
+        if (res.listing.location?.lat && res.listing.location?.lng) {
+          setLocation(res.listing.location);
+        }
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -878,6 +894,7 @@ function ListingForm({ mode = 'create' }) {
             .filter(Boolean)
         : [],
       imageUrl: imageUrl.trim() || '/images/hero-mess.jpg',
+      location: location || undefined,
       notes: raw.notes || undefined,
     };
 
@@ -1077,6 +1094,7 @@ function ListingForm({ mode = 'create' }) {
           </button>
         ))}
       </div>
+      <LocationPickerMap value={location} onChange={setLocation} />
       <label>
         Pickup notes (optional)
         <textarea
@@ -1295,26 +1313,105 @@ function PickupChat({ listingId, userId }) {
   );
 }
 
-function Predict() {
-  const [students, setStudents] = useState(500);
-  const [day, setDay] = useState('Saturday');
-  const [result, setResult] = useState(null);
+function CampusMap() {
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const params = new URLSearchParams({ students: String(students), day });
-    get(`/stats/predict?${params.toString()}`)
+    get('/listings?limit=50')
+      .then((res) => setListings(res.items || []))
+      .catch(() => setListings([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <section className="section page">
+      <div className="eyebrow">CAMPUS MESS MAP</div>
+      <h1>Surplus meals near you</h1>
+      <p className="sub">
+        Green pins (V) mark pure-veg surplus and red pins (N) mark non-veg. Click any pin to open
+        the listing and get driving directions.
+      </p>
+      {loading ? (
+        <div className="skeleton" style={{ height: 420 }} />
+      ) : (
+        <AllListingsMap listings={listings} />
+      )}
+    </section>
+  );
+}
+
+function Predict() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [students, setStudents] = useState(500);
+  const [day, setDay] = useState('Saturday');
+  const [dish, setDish] = useState('');
+  const [cookedKg, setCookedKg] = useState('');
+  const [result, setResult] = useState(null);
+  const [modelInfo, setModelInfo] = useState(null);
+  const [trainBusy, setTrainBusy] = useState(false);
+
+  const loadInfo = () => get('/ml/info').then(setModelInfo).catch(() => {});
+
+  useEffect(() => {
+    loadInfo();
+  }, []);
+
+  useEffect(() => {
+    const payload = {
+      students,
+      day,
+      items: dish ? [{ dish, cookedKg: cookedKg ? Number(cookedKg) : undefined }] : undefined,
+    };
+    post('/ml/predict', payload)
       .then(setResult)
       .catch(() => setResult(null));
-  }, [students, day]);
+  }, [students, day, dish, cookedKg, modelInfo?.trainedAt]);
+
+  async function handleCsvUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setTrainBusy(true);
+    try {
+      const csv = await file.text();
+      const res = await post('/ml/train', { csv, source: file.name });
+      setModelInfo(res);
+      toast(`Model retrained on ${res.metrics.samples} rows (R² = ${res.metrics.r2})`);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setTrainBusy(false);
+      e.target.value = '';
+    }
+  }
 
   return (
     <section className="section page detail">
-      <div className="eyebrow">MESS PLANNING TOOL</div>
-      <h1>Mess Surplus Estimator</h1>
+      <div className="eyebrow">REAL ML MODEL · RIDGE REGRESSION</div>
+      <h1>Mess Surplus Predictor</h1>
       <p className="sub">
-        Quick estimate of daily leftovers for common Indian hostel mess dishes based on expected
-        student count and day of the week (weekends usually have higher surplus).
+        Trained with closed-form L2 Ridge Regression on real Indian hostel mess dish logs (80/20
+        train/test split). Adjust headcount, day, or upload your own mess CSV to retrain live.
       </p>
+
+      {modelInfo?.metrics && (
+        <div className="ml-metrics">
+          <span className="metric-pill">
+            Samples: <b>{modelInfo.metrics.samples}</b> ({modelInfo.metrics.trainRows} train /{' '}
+            {modelInfo.metrics.testRows} test)
+          </span>
+          <span className="metric-pill">
+            R² Score: <b>{modelInfo.metrics.r2}</b>
+          </span>
+          <span className="metric-pill">
+            MAE: <b>{modelInfo.metrics.mae} kg</b>
+          </span>
+          <span className="metric-pill">
+            RMSE: <b>{modelInfo.metrics.rmse} kg</b>
+          </span>
+        </div>
+      )}
 
       <div className="predict-controls">
         <label>
@@ -1338,6 +1435,30 @@ function Predict() {
             ))}
           </select>
         </label>
+        <label>
+          Dish (optional)
+          <select value={dish} onChange={(e) => setDish(e.target.value)}>
+            <option value="">All top dishes</option>
+            {modelInfo?.dishes?.map((d) => (
+              <option key={d.key} value={d.key}>
+                {d.label} ({d.samples} logs)
+              </option>
+            ))}
+          </select>
+        </label>
+        {dish && (
+          <label>
+            Planned cook (kg)
+            <input
+              type="number"
+              min="1"
+              step="0.5"
+              placeholder="Auto"
+              value={cookedKg}
+              onChange={(e) => setCookedKg(e.target.value)}
+            />
+          </label>
+        )}
       </div>
 
       {result && (
@@ -1347,7 +1468,7 @@ function Predict() {
             items={[
               ['Students', result.students],
               ['Day', result.day],
-              ['Est. leftover', `${result.totalLeftoverKg} kg`],
+              ['Pred. leftover', `${result.totalLeftoverKg} kg`],
               ['Meals saveable', result.estimatedMeals],
             ]}
           />
@@ -1356,8 +1477,9 @@ function Predict() {
               <thead>
                 <tr>
                   <th>Dish</th>
-                  <th>Suggested cook (kg)</th>
-                  <th>Est. leftover (kg)</th>
+                  <th>Planned / Suggested (kg)</th>
+                  <th>Predicted leftover</th>
+                  <th>Waste %</th>
                 </tr>
               </thead>
               <tbody>
@@ -1368,6 +1490,7 @@ function Predict() {
                     <td>
                       <b>{item.leftoverKg} kg</b>
                     </td>
+                    <td>{item.wastePct}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -1375,6 +1498,26 @@ function Predict() {
           </div>
         </>
       )}
+
+      <div className="card ml-train-box">
+        <strong>Retrain model with your hostel mess CSV</strong>
+        <p className="sub">
+          Expected columns: <code>no_of_student, day, item_1_name, item_1_cooked, item_1_left_over</code>
+          .
+        </p>
+        {user ? (
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            disabled={trainBusy}
+            onChange={handleCsvUpload}
+          />
+        ) : (
+          <Link to="/login" className="btn secondary small" style={{ justifySelf: 'start' }}>
+            Sign in to retrain model
+          </Link>
+        )}
+      </div>
     </section>
   );
 }
@@ -1430,6 +1573,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/listings" element={<Listings />} />
           <Route path="/listings/:id" element={<Detail />} />
+          <Route path="/map" element={<CampusMap />} />
           <Route path="/predict" element={<Predict />} />
           <Route path="/about" element={<About />} />
           <Route
