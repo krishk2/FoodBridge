@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, Routes, Route, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Leaf, Menu, Plus, X } from 'lucide-react';
 import { io } from 'socket.io-client';
-import { get, post, patch } from './api/client.js';
+import { get, post, patch, del } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider, useToast } from './context/ToastContext.jsx';
 import ListingCard from './components/ListingCard.jsx';
@@ -1348,6 +1348,9 @@ function Predict() {
   const [day, setDay] = useState('Saturday');
   const [dish, setDish] = useState('');
   const [cookedKg, setCookedKg] = useState('');
+  const [useBase, setUseBase] = useState(false);
+  const [mode, setMode] = useState('append');
+  const [strength, setStrength] = useState('balanced');
   const [result, setResult] = useState(null);
   const [modelInfo, setModelInfo] = useState(null);
   const [trainBusy, setTrainBusy] = useState(false);
@@ -1356,18 +1359,19 @@ function Predict() {
 
   useEffect(() => {
     loadInfo();
-  }, []);
+  }, [user?._id, user?.id]);
 
   useEffect(() => {
     const payload = {
       students,
       day,
+      useBase,
       items: dish ? [{ dish, cookedKg: cookedKg ? Number(cookedKg) : undefined }] : undefined,
     };
     post('/ml/predict', payload)
       .then(setResult)
       .catch(() => setResult(null));
-  }, [students, day, dish, cookedKg, modelInfo?.trainedAt]);
+  }, [students, day, dish, cookedKg, useBase, modelInfo?.finetuned?.trainedAt]);
 
   async function handleCsvUpload(e) {
     const file = e.target.files?.[0];
@@ -1375,9 +1379,18 @@ function Predict() {
     setTrainBusy(true);
     try {
       const csv = await file.text();
-      const res = await post('/ml/train', { csv, source: file.name });
+      const res = await post('/ml/finetune', {
+        csv,
+        source: file.name,
+        mode: modelInfo?.finetuned ? mode : 'finetune',
+        strength,
+      });
       setModelInfo(res);
-      toast(`Model retrained on ${res.metrics.samples} rows (R² = ${res.metrics.r2})`);
+      setUseBase(false);
+      const m = res.finetuned?.metrics;
+      toast(
+        `Fine-tuned on ${m?.messSamples} dish rows — error: ${m?.baseMae} → ${m?.finetunedMae} kg`,
+      );
     } catch (err) {
       toast(err.message);
     } finally {
@@ -1386,30 +1399,73 @@ function Predict() {
     }
   }
 
+  async function handleResetModel() {
+    setTrainBusy(true);
+    try {
+      await del('/ml/finetune');
+      await loadInfo();
+      setUseBase(false);
+      toast('Reverted to pretrained base campus model.');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setTrainBusy(false);
+    }
+  }
+
+  const ft = modelInfo?.finetuned;
+  const activeDishes = (!useBase && ft?.dishes?.length ? ft.dishes : modelInfo?.dishes) || [];
+  const isFineTunedActive = result?.modelMode === 'finetuned';
+
   return (
     <section className="section page detail">
-      <div className="eyebrow">REAL ML MODEL · RIDGE REGRESSION</div>
+      <div className="eyebrow">REAL ML · ONLINE FINE-TUNED RIDGE REGRESSION</div>
       <h1>Mess Surplus Predictor</h1>
       <p className="sub">
-        Trained with closed-form L2 Ridge Regression on real Indian hostel mess dish logs (80/20
-        train/test split). Adjust headcount, day, or upload your own mess CSV to retrain live.
+        Starts from a pretrained global model ({modelInfo?.metrics?.samples || 3000} Indian hostel
+        dish logs) and performs online MAP fine-tuning when your college or mess uploads its own
+        CSV — persisted per mess in MongoDB.
       </p>
+
+      <div className="ml-mode-banner">
+        <span className={`metric-pill ${isFineTunedActive ? 'active-ft' : ''}`}>
+          Active model:{' '}
+          <b>
+            {isFineTunedActive
+              ? `Fine-tuned for ${user?.orgName || 'your mess'} (${ft?.recordCount} dish rows)`
+              : 'Pretrained base campus model'}
+          </b>
+        </span>
+        {ft && (
+          <label className="filter-check">
+            <input
+              type="checkbox"
+              checked={useBase}
+              onChange={(e) => setUseBase(e.target.checked)}
+            />
+            Compare with base model
+          </label>
+        )}
+      </div>
 
       {modelInfo?.metrics && (
         <div className="ml-metrics">
           <span className="metric-pill">
-            Samples: <b>{modelInfo.metrics.samples}</b> ({modelInfo.metrics.trainRows} train /{' '}
+            Base dataset: <b>{modelInfo.metrics.samples}</b> ({modelInfo.metrics.trainRows} train /{' '}
             {modelInfo.metrics.testRows} test)
           </span>
           <span className="metric-pill">
-            R² Score: <b>{modelInfo.metrics.r2}</b>
+            Base R²: <b>{modelInfo.metrics.r2}</b>
           </span>
           <span className="metric-pill">
-            MAE: <b>{modelInfo.metrics.mae} kg</b>
+            Base MAE: <b>{modelInfo.metrics.mae} kg</b>
           </span>
-          <span className="metric-pill">
-            RMSE: <b>{modelInfo.metrics.rmse} kg</b>
-          </span>
+          {ft?.metrics && (
+            <span className="metric-pill active-ft">
+              Your mess error: <b>{ft.metrics.baseMae} kg</b> → <b>{ft.metrics.finetunedMae} kg</b>{' '}
+              ({ft.metrics.evalSplit})
+            </span>
+          )}
         </div>
       )}
 
@@ -1439,7 +1495,7 @@ function Predict() {
           Dish (optional)
           <select value={dish} onChange={(e) => setDish(e.target.value)}>
             <option value="">All top dishes</option>
-            {modelInfo?.dishes?.map((d) => (
+            {activeDishes.map((d) => (
               <option key={d.key} value={d.key}>
                 {d.label} ({d.samples} logs)
               </option>
@@ -1478,7 +1534,7 @@ function Predict() {
                 <tr>
                   <th>Dish</th>
                   <th>Planned / Suggested (kg)</th>
-                  <th>Predicted leftover</th>
+                  <th>{isFineTunedActive ? 'Fine-tuned (vs Base)' : 'Predicted leftover'}</th>
                   <th>Waste %</th>
                 </tr>
               </thead>
@@ -1489,6 +1545,9 @@ function Predict() {
                     <td>{item.cookedKg} kg</td>
                     <td>
                       <b>{item.leftoverKg} kg</b>
+                      {isFineTunedActive && item.baseLeftoverKg !== item.leftoverKg && (
+                        <span className="ml-delta"> (base {item.baseLeftoverKg} kg)</span>
+                      )}
                     </td>
                     <td>{item.wastePct}%</td>
                   </tr>
@@ -1500,21 +1559,62 @@ function Predict() {
       )}
 
       <div className="card ml-train-box">
-        <strong>Retrain model with your hostel mess CSV</strong>
+        <div className="chat-head">
+          <strong>Online fine-tune for your college / mess</strong>
+          <a href="/api/ml/template" download="foodbridge_mess_template.csv" className="textlink">
+            Download sample CSV template
+          </a>
+        </div>
         <p className="sub">
-          Expected columns: <code>no_of_student, day, item_1_name, item_1_cooked, item_1_left_over</code>
-          .
+          Upload daily logs with columns:{' '}
+          <code>no_of_student, day, item_1_name, item_1_cooked, item_1_left_over</code> (supports{' '}
+          <code>item_2_*</code>, <code>item_3_*</code>, and even new custom dish names!). Weights
+          are anchored toward the pretrained global model so it stays accurate even with small CSVs.
         </p>
+
         {user ? (
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            disabled={trainBusy}
-            onChange={handleCsvUpload}
-          />
+          <>
+            <div className="predict-controls" style={{ margin: '6px 0' }}>
+              {ft && (
+                <label>
+                  Update mode
+                  <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                    <option value="append">Append to existing mess logs (incremental)</option>
+                    <option value="finetune">Replace mess logs with new CSV</option>
+                  </select>
+                </label>
+              )}
+              <label>
+                Adaptation strength
+                <select value={strength} onChange={(e) => setStrength(e.target.value)}>
+                  <option value="light">Light (trust base model more)</option>
+                  <option value="balanced">Balanced (recommended)</option>
+                  <option value="strong">Strong (follow your mess closely)</option>
+                </select>
+              </label>
+            </div>
+            <div className="actions" style={{ marginTop: 6 }}>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={trainBusy}
+                onChange={handleCsvUpload}
+              />
+              {ft && (
+                <button
+                  type="button"
+                  className="btn danger small"
+                  disabled={trainBusy}
+                  onClick={handleResetModel}
+                >
+                  Reset to base model
+                </button>
+              )}
+            </div>
+          </>
         ) : (
           <Link to="/login" className="btn secondary small" style={{ justifySelf: 'start' }}>
-            Sign in to retrain model
+            Sign in to fine-tune for your mess
           </Link>
         )}
       </div>

@@ -333,4 +333,63 @@ describe('FoodBridge API', () => {
     expect(pred.body.items[0].leftoverKg).toBeGreaterThan(0);
     expect(pred.body.metrics.mae).toBeGreaterThan(0);
   });
+
+  it('supports downloadable CSV template and isolated per-mess online fine-tuning', async () => {
+    const tpl = await request(app).get('/api/ml/template');
+    expect(tpl.status).toBe(200);
+    expect(tpl.text).toContain('no_of_student,day,item_1_name');
+
+    const messCsv = [
+      'no_of_student,day,item_1_name,item_1_cooked,item_1_left_over,item_2_name,item_2_cooked,item_2_left_over',
+      '450,Monday,dal,20,6.5,pesarattu,18,5.0',
+      '460,Tuesday,dal,22,7.1,pesarattu,20,5.6',
+      '470,Wednesday,dal,21,6.8,pesarattu,19,5.2',
+      '480,Thursday,dal,24,7.8,pesarattu,21,6.0',
+    ].join('\n');
+
+    const ft = await request(app)
+      .post('/api/ml/finetune')
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ csv: messCsv, source: 'my_mess.csv', strength: 'strong' });
+    expect(ft.status).toBe(200);
+    expect(ft.body.finetuned.recordCount).toBe(8);
+    expect(ft.body.finetuned.metrics.finetunedMae).toBeLessThanOrEqual(
+      ft.body.finetuned.metrics.baseMae,
+    );
+
+    // Donor gets their fine-tuned model (including custom dish "pesarattu")
+    const donorPred = await request(app)
+      .post('/api/ml/predict')
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ students: 460, day: 'Tuesday', items: [{ dish: 'pesarattu', cookedKg: 20 }] });
+    expect(donorPred.body.modelMode).toBe('finetuned');
+    expect(donorPred.body.items[0].key).toBe('pesarattu');
+
+    // Another mess still gets the untouched base model
+    const otherPred = await request(app)
+      .post('/api/ml/predict')
+      .set('Authorization', `Bearer ${ot}`)
+      .send({ students: 460, day: 'Tuesday', items: [{ dish: 'dal', cookedKg: 20 }] });
+    expect(otherPred.body.modelMode).toBe('base');
+
+    // Append mode accumulates rows incrementally
+    const appended = await request(app)
+      .post('/api/ml/finetune')
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ csv: messCsv, mode: 'append', strength: 'balanced' });
+    expect(appended.status).toBe(200);
+    expect(appended.body.finetuned.recordCount).toBe(16);
+
+    // Reset restores base model cleanly
+    const reset = await request(app)
+      .delete('/api/ml/finetune')
+      .set('Authorization', `Bearer ${dt}`);
+    expect(reset.status).toBe(200);
+
+    const afterReset = await request(app)
+      .post('/api/ml/predict')
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ students: 460, day: 'Tuesday', items: [{ dish: 'dal', cookedKg: 20 }] });
+    expect(afterReset.body.modelMode).toBe('base');
+  });
 });
