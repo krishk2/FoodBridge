@@ -1,1 +1,45 @@
-import React from 'react';import {Link} from 'react-router-dom';import {MapPin,Clock,Utensils} from 'lucide-react';import StatusBadge from './StatusBadge.jsx';import {formatCategory,timeLeft} from '../utils/format.js';export default function ListingCard({listing:l}){return <Link className="card listing-card" to={`/listings/${l._id}`}><div className="card-top"><span className="category">{formatCategory(l.category)}</span><StatusBadge status={l.status}/></div><h3>{l.title}</h3><p>{l.description}</p><div className="meta"><span><MapPin size={15}/>{l.city}</span><span><Utensils size={15}/>{l.estimatedMeals} meals</span><span className="urgent"><Clock size={15}/>{timeLeft(l.expiresAt)}</span></div></Link>}
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { MapPin, Clock, Utensils } from 'lucide-react';
+import StatusBadge from './StatusBadge.jsx';
+import { formatCategory, formatTag, timeLeft } from '../utils/format.js';
+
+export default function ListingCard({ listing: l }) {
+  const remaining = timeLeft(l.expiresAt);
+  const isUrgent = remaining === 'Expired' || remaining.endsWith('m left') || remaining.endsWith('h left');
+
+  return (
+    <Link className="card listing-card" to={`/listings/${l._id}`}>
+      <div className="card-top">
+        <span className="category">{formatCategory(l.category)}</span>
+        <StatusBadge status={l.status} />
+      </div>
+      <h3>{l.title}</h3>
+      <p>{l.description}</p>
+      {Boolean(l.dietaryTags?.length) && (
+        <div className="tags">
+          {l.dietaryTags.slice(0, 3).map((tag) => (
+            <span className="tag" key={tag}>
+              {formatTag(tag)}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="meta">
+        <span>
+          <MapPin size={14} />
+          {l.city}
+        </span>
+        <span>
+          <Utensils size={14} />
+          {l.estimatedMeals} meals
+        </span>
+        <span className={isUrgent && l.status === 'available' ? 'urgent' : ''}>
+          <Clock size={14} />
+          {l.status === 'completed' ? 'Rescued' : remaining}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
