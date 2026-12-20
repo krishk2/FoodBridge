@@ -1,0 +1,1 @@
+import React from 'react';export default function ConfirmModal({open,title='Are you sure?',onConfirm,onCancel}){if(!open)return null;return <div className="modal-backdrop"><div className="modal"><h2>{title}</h2><div className="actions"><button className="btn" onClick={onConfirm}>Confirm</button><button className="textlink" onClick={onCancel}>Go back</button></div></div></div>}

@@ -1,0 +1,1 @@
+import React from 'react';export default function ImpactStats({stats={}}){return <section className="stats">{[['Meals rescued',stats.estimatedMealsSaved||0],['Food partners',stats.activeDonors||0],['Ready to collect',stats.activeAvailableListings||0],['CO₂e prevented',`${stats.co2ePreventedKg||0} kg`]].map(x=><div key={x[0]}><b>{x[1]}</b><span>{x[0]}</span></div>)}</section>}
