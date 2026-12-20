@@ -1,0 +1,2 @@
+import {createApp} from './app.js';import {connectDB,closeDB} from './config/db.js';import {env} from './config/env.js';
+await connectDB();if(env.memory){const {seed}=await import('./seeds/seed.js');await seed()}const server=createApp().listen(env.port,()=>console.log(`FoodBridge API listening on ${env.port}`));for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{server.close();await closeDB();process.exit(0)});
