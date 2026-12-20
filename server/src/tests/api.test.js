@@ -1,4 +1,270 @@
-import {beforeAll,afterAll,beforeEach,describe,it,expect} from 'vitest';import request from 'supertest';import mongoose from 'mongoose';import {MongoMemoryServer} from 'mongodb-memory-server';import {createApp} from '../app.js';import User from '../models/User.js';import Listing from '../models/Listing.js';let mongo,app,donor,recipient,dt,rt;
-beforeAll(async()=>{mongo=await MongoMemoryServer.create();await mongoose.connect(mongo.getUri());app=createApp()});afterAll(async()=>{await mongoose.disconnect();await mongo.stop()});beforeEach(async()=>{await User.deleteMany();await Listing.deleteMany();donor=(await request(app).post('/api/auth/register').send({orgName:'Donor Place',email:'d@test.com',password:'password123',role:'donor',city:'Portland',address:'1 Main',phone:'123456'})).body;recipient=(await request(app).post('/api/auth/register').send({orgName:'Shelter Place',email:'r@test.com',password:'password123',role:'recipient',city:'Portland',address:'2 Main',phone:'123456'})).body;dt=donor.token;rt=recipient.token});const body=()=>({title:'Fresh bread surplus',description:'A dozen fresh loaves available today',category:'bakery',quantity:12,unit:'loaves',estimatedMeals:12,pickupLocation:'1 Main',city:'Portland',pickupWindowStart:new Date(),pickupWindowEnd:new Date(Date.now()+3600000),expiresAt:new Date(Date.now()+86400000)});
-describe('FoodBridge API',()=>{it('health check responds',async()=>expect((await request(app).get('/api/health')).status).toBe(200));it('registers, rejects duplicates, logs in and returns current user',async()=>{expect((await request(app).post('/api/auth/register').send({orgName:'Again',email:'d@test.com',password:'password123',role:'donor',city:'Portland',address:'Another street',phone:'123456'})).status).toBe(409);const login=await request(app).post('/api/auth/login').send({email:'d@test.com',password:'password123'});expect(login.status).toBe(200);expect((await request(app).get('/api/auth/me').set('Authorization',`Bearer ${dt}`)).body.user.email).toBe('d@test.com')});it('validates auth input',async()=>expect((await request(app).post('/api/auth/register').send({email:'bad'})).status).toBe(400));it('supports donor listing create, filters, pagination and recipient claim',async()=>{const created=await request(app).post('/api/listings').set('Authorization',`Bearer ${dt}`).send(body());expect(created.status).toBe(201);expect((await request(app).post('/api/listings').set('Authorization',`Bearer ${rt}`).send(body())).status).toBe(403);const items=await request(app).get('/api/listings?city=portland&category=bakery&page=1&limit=1');expect(items.body.total).toBe(1);const claim=await request(app).post(`/api/listings/${created.body.listing._id}/claim`).set('Authorization',`Bearer ${rt}`);expect(claim.status).toBe(200);expect(claim.body.listing.pickupCode).toHaveLength(6)});it('aggregates stats',async()=>{await Listing.create({...body(),donor:donor.user._id,status:'completed'});expect((await request(app).get('/api/stats')).body.estimatedMealsSaved).toBe(12)})});
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from 'vitest';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { createApp } from '../app.js';
+import User from '../models/User.js';
+import Listing from '../models/Listing.js';
 
+let mongo;
+let app;
+let donor;
+let recipient;
+let otherUser;
+let dt;
+let rt;
+let ot;
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  app = createApp();
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+beforeEach(async () => {
+  await User.deleteMany();
+  await Listing.deleteMany();
+
+  donor = (
+    await request(app).post('/api/auth/register').send({
+      orgName: 'Donor Place',
+      email: 'd@test.com',
+      password: 'password123',
+      role: 'donor',
+      city: 'Portland',
+      address: '1 Main',
+      phone: '123456',
+    })
+  ).body;
+
+  recipient = (
+    await request(app).post('/api/auth/register').send({
+      orgName: 'Shelter Place',
+      email: 'r@test.com',
+      password: 'password123',
+      role: 'recipient',
+      city: 'Portland',
+      address: '2 Main',
+      phone: '123456',
+    })
+  ).body;
+
+  otherUser = (
+    await request(app).post('/api/auth/register').send({
+      orgName: 'Other Kitchen',
+      email: 'o@test.com',
+      password: 'password123',
+      role: 'donor',
+      city: 'Seattle',
+      address: '3 Pine',
+      phone: '999999',
+    })
+  ).body;
+
+  dt = donor.token;
+  rt = recipient.token;
+  ot = otherUser.token;
+});
+
+const body = (overrides = {}) => ({
+  title: 'Fresh bread surplus',
+  description: 'A dozen fresh loaves available today',
+  category: 'bakery',
+  dietaryTags: ['vegan'],
+  quantity: 12,
+  unit: 'loaves',
+  estimatedMeals: 12,
+  pickupLocation: '1 Main',
+  city: 'Portland',
+  pickupWindowStart: new Date(Date.now() + 3600000),
+  pickupWindowEnd: new Date(Date.now() + 7200000),
+  expiresAt: new Date(Date.now() + 86400000),
+  ...overrides,
+});
+
+describe('FoodBridge API', () => {
+  it('health check responds', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+  });
+
+  it('registers, rejects duplicates, logs in and returns current user', async () => {
+    const dup = await request(app).post('/api/auth/register').send({
+      orgName: 'Again',
+      email: 'd@test.com',
+      password: 'password123',
+      role: 'donor',
+      city: 'Portland',
+      address: 'Another street',
+      phone: '123456',
+    });
+    expect(dup.status).toBe(409);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'd@test.com', password: 'password123' });
+    expect(login.status).toBe(200);
+
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${dt}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe('d@test.com');
+  });
+
+  it('validates auth input and listing pickup windows', async () => {
+    expect((await request(app).post('/api/auth/register').send({ email: 'bad' })).status).toBe(400);
+
+    const badWindow = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${dt}`)
+      .send(
+        body({
+          pickupWindowStart: new Date(Date.now() + 7200000),
+          pickupWindowEnd: new Date(Date.now() + 3600000),
+        }),
+      );
+    expect(badWindow.status).toBe(400);
+  });
+
+  it('supports create, filters, safe regex search, pagination, and hides expired listings', async () => {
+    const created = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${dt}`)
+      .send(body());
+    expect(created.status).toBe(201);
+
+    await Listing.create({
+      ...body({
+        title: 'Expired buns',
+        expiresAt: new Date(Date.now() - 3600000),
+      }),
+      donor: donor.user._id,
+    });
+
+    expect(
+      (await request(app).post('/api/listings').set('Authorization', `Bearer ${rt}`).send(body()))
+        .status,
+    ).toBe(403);
+
+    const items = await request(app).get('/api/listings?city=portland&category=bakery&page=1&limit=1');
+    expect(items.body.total).toBe(1);
+    expect(items.body.items[0].title).toBe('Fresh bread surplus');
+
+    const regexSafe = await request(app).get('/api/listings?city=portland(.*');
+    expect(regexSafe.status).toBe(200);
+    expect(regexSafe.body.total).toBe(0);
+  });
+
+  it('runs full claim, privacy, release, handoff completion, and personal stats flow', async () => {
+    const created = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${dt}`)
+      .send(body());
+    const id = created.body.listing._id;
+
+    const claim1 = await request(app)
+      .post(`/api/listings/${id}/claim`)
+      .set('Authorization', `Bearer ${rt}`);
+    expect(claim1.status).toBe(200);
+    expect(claim1.body.listing.pickupCode).toHaveLength(6);
+
+    const publicView = await request(app).get(`/api/listings/${id}`);
+    expect(publicView.body.listing.pickupCode).toBeUndefined();
+
+    const strangerView = await request(app)
+      .get(`/api/listings/${id}`)
+      .set('Authorization', `Bearer ${ot}`);
+    expect(strangerView.body.listing.pickupCode).toBeUndefined();
+
+    const donorView = await request(app)
+      .get(`/api/listings/${id}`)
+      .set('Authorization', `Bearer ${dt}`);
+    expect(donorView.body.listing.pickupCode).toBe(claim1.body.listing.pickupCode);
+
+    const release = await request(app)
+      .post(`/api/listings/${id}/cancel-claim`)
+      .set('Authorization', `Bearer ${rt}`);
+    expect(release.status).toBe(200);
+    expect(release.body.listing.status).toBe('available');
+
+    const claim2 = await request(app)
+      .post(`/api/listings/${id}/claim`)
+      .set('Authorization', `Bearer ${rt}`);
+    const code = claim2.body.listing.pickupCode;
+
+    const badComplete = await request(app)
+      .post(`/api/listings/${id}/complete`)
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ pickupCode: 'WRONG1' });
+    expect(badComplete.status).toBe(400);
+
+    const completed = await request(app)
+      .post(`/api/listings/${id}/complete`)
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ pickupCode: code.toLowerCase() });
+    expect(completed.status).toBe(200);
+    expect(completed.body.listing.status).toBe('completed');
+
+    const donorStats = await request(app).get('/api/stats/me').set('Authorization', `Bearer ${dt}`);
+    expect(donorStats.body.count).toBe(1);
+    expect(donorStats.body.meals).toBe(12);
+    expect(donorStats.body.co2ePreventedKg).toBe(15);
+
+    const recipientStats = await request(app)
+      .get('/api/stats/me')
+      .set('Authorization', `Bearer ${rt}`);
+    expect(recipientStats.body.count).toBe(1);
+    expect(recipientStats.body.meals).toBe(12);
+  });
+
+  it('scopes mine=true listings to the authenticated user and protects edit/cancel ownership', async () => {
+    const mine = (
+      await request(app).post('/api/listings').set('Authorization', `Bearer ${dt}`).send(body())
+    ).body.listing;
+
+    await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${ot}`)
+      .send(body({ title: 'Other donor soup', city: 'Seattle' }));
+
+    const unauthMine = await request(app).get('/api/listings?mine=true');
+    expect(unauthMine.status).toBe(401);
+
+    const donorMine = await request(app)
+      .get('/api/listings?mine=true&status=all')
+      .set('Authorization', `Bearer ${dt}`);
+    expect(donorMine.body.total).toBe(1);
+    expect(donorMine.body.items[0].title).toBe('Fresh bread surplus');
+
+    const forbiddenEdit = await request(app)
+      .patch(`/api/listings/${mine._id}`)
+      .set('Authorization', `Bearer ${ot}`)
+      .send({ title: 'Hijack attempt' });
+    expect(forbiddenEdit.status).toBe(404);
+
+    const updated = await request(app)
+      .patch(`/api/listings/${mine._id}`)
+      .set('Authorization', `Bearer ${dt}`)
+      .send({ title: 'Warm sourdough surplus' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.listing.title).toBe('Warm sourdough surplus');
+
+    const cancelled = await request(app)
+      .post(`/api/listings/${mine._id}/cancel`)
+      .set('Authorization', `Bearer ${dt}`);
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.listing.status).toBe('cancelled');
+  });
+
+  it('aggregates community stats', async () => {
+    await Listing.create({ ...body(), donor: donor.user._id, status: 'completed' });
+    const res = await request(app).get('/api/stats');
+    expect(res.body.estimatedMealsSaved).toBe(12);
+    expect(res.body.co2ePreventedKg).toBe(15);
+  });
+});
