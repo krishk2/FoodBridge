@@ -1,12 +1,1073 @@
-import React,{useEffect,useState}from'react';import{Link,Routes,Route,useNavigate,useParams}from'react-router-dom';import{ArrowRight,Leaf,Menu,Plus}from'lucide-react';import{get,post}from'./api/client.js';import{AuthProvider,useAuth}from'./context/AuthContext.jsx';import{ToastProvider,useToast}from'./context/ToastContext.jsx';import ListingCard from'./components/ListingCard.jsx';
-function Nav(){const{user,logout}=useAuth();return <header><Link className="brand" to="/"><span className="logo"><Leaf/></span>foodbridge</Link><nav><Link to="/listings">Find food</Link>{user?.role==='donor'&&<Link to="/donate">Donate</Link>}{user&&<Link to="/dashboard">Dashboard</Link>}{user?<button className="linkbtn" onClick={logout}>Sign out</button>:<><Link to="/login">Sign in</Link><Link className="btn small" to="/register">Join FoodBridge</Link></>}</nav></header>}
-function Home(){const[stats,setStats]=useState({});const[items,setItems]=useState([]);useEffect(()=>{get('/stats').then(setStats).catch(()=>{});get('/listings?limit=3').then(x=>setItems(x.items)).catch(()=>{})},[]);return <><section className="hero"><div className="eyebrow"><Leaf size={16}/> GOOD FOOD. GOOD NEIGHBOURS.</div><h1>Every meal has<br/><em>a place to go.</em></h1><p>Connecting local food businesses with the community organizations who can put surplus food to good use.</p><div className="actions"><Link className="btn" to="/listings">Explore available food <ArrowRight size={17}/></Link><Link className="textlink" to="/register">Become a partner</Link></div><div className="hero-art"><span>Share what you have.</span><span>Find what you need.</span><span>Feed your community.</span></div></section><section className="stats">{[['Meals rescued',stats.estimatedMealsSaved||0],['Food partners',stats.activeDonors||0],['Ready to collect',stats.activeAvailableListings||0],['CO₂e prevented',`${stats.co2ePreventedKg||0} kg`]].map(x=><div key={x[0]}><b>{x[1]}</b><span>{x[0]}</span></div>)}</section><section className="section"><div className="section-title"><div><div className="eyebrow">FRESHLY SHARED</div><h2>On the table today</h2></div><Link className="textlink" to="/listings">See all listings <ArrowRight size={16}/></Link></div><div className="grid">{items.map(l=><ListingCard key={l._id} listing={l}/>)}</div></section></>}
-function Listings(){const[items,set]=useState([]),[city,C]=useState(''),[load,L]=useState(true);useEffect(()=>{L(true);get(`/listings?${new URLSearchParams(city?{city}: {})}`).then(x=>set(x.items)).catch(()=>set([])).finally(()=>L(false))},[city]);return <section className="section page"><div className="eyebrow">COMMUNITY FOOD BOARD</div><h1>Good food, shared.</h1><p className="sub">Find surplus food shared by local businesses, ready for pickup.</p><input className="search" placeholder="Filter by city..." value={city} onChange={e=>C(e.target.value)}/>{load?<div className="grid">{[1,2,3].map(i=><div className="skeleton" key={i}/>)}</div>:items.length?<div className="grid">{items.map(l=><ListingCard key={l._id} listing={l}/>)}</div>:<div className="empty">No food listings yet. Check back soon.</div>}</section>}
-function Detail(){const{id}=useParams(),[l,S]=useState(null),{user}=useAuth(),toast=useToast();useEffect(()=>{get(`/listings/${id}`).then(x=>S(x.listing)).catch(()=>S(false))},[id]);async function claim(){try{const x=await post(`/listings/${id}/claim`,{});S(x.listing);toast('Claim confirmed — pickup details are ready.')}catch(e){toast(e.message)}}if(!l)return <section className="section page">{l===false?'Listing not found':'Loading listing…'}</section>;return <section className="section page detail"><Link to="/listings" className="textlink">← All listings</Link><div className="eyebrow">{l.city} · {l.category.replaceAll('_',' ')}</div><h1>{l.title}</h1><p className="sub">{l.description}</p><div className="card info"><p><b>{l.estimatedMeals}</b> meals · {l.quantity} {l.unit}</p><p>Pickup: {l.pickupLocation}</p><p>Collect by {new Date(l.pickupWindowEnd).toLocaleString()}</p>{l.pickupCode&&<p className="code">Your pickup code: {l.pickupCode}</p>}</div>{user?.role==='recipient'&&l.status==='available'&&<button className="btn" onClick={claim}>Claim this food</button>}<p>Shared by {l.donor?.orgName}</p></section>}
-function Login(){const{login}=useAuth(),nav=useNavigate(),[email,E]=useState(''),[password,P]=useState(''),[err,X]=useState('');async function submit(e){e.preventDefault();try{login(await post('/auth/login',{email,password}));nav('/dashboard')}catch(e){X(e.message)}}return <Form title="Welcome back" submit={submit} error={err}><label>Email<input type="email" required value={email} onChange={e=>E(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>P(e.target.value)}/></label><div className="demo"><button type="button" onClick={()=>{E('donor@foodbridge.demo');P('FoodBridge123!')}}>Fill donor demo</button><button type="button" onClick={()=>{E('recipient@foodbridge.demo');P('FoodBridge123!')}}>Fill recipient demo</button></div></Form>}
-function Register(){const[err,X]=useState(''),nav=useNavigate(),{login}=useAuth();async function submit(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));try{login(await post('/auth/register',d));nav('/dashboard')}catch(e){X(e.message)}}return <Form title="Join your food community" submit={submit} error={err}><label>Organization<input name="orgName" required/></label><label>Email<input name="email" type="email" required/></label><label>Password<input name="password" type="password" minLength="8" required/></label><label>I am a<select name="role"><option value="recipient">Recipient organization</option><option value="donor">Food donor</option></select></label><label>City<input name="city" required/></label><label>Address<input name="address" required/></label><label>Phone<input name="phone" required/></label></Form>}
-function Form({title,submit,error,children}){return <section className="form-wrap"><form className="form" onSubmit={submit}><div className="eyebrow">FOODBRIDGE COMMUNITY</div><h2>{title}</h2>{children}{error&&<p className="error">{error}</p>}<button className="btn">Continue <ArrowRight size={16}/></button></form></section>}
-function Donate(){const nav=useNavigate(),toast=useToast();async function submit(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));d.quantity=+d.quantity;d.estimatedMeals=+d.estimatedMeals;d.dietaryTags=[];d.allergens=[];try{await post('/listings',d);toast('Food listing shared with your community');nav('/dashboard')}catch(x){toast(x.message)}}return <Form title="Share surplus food" submit={submit}><label>Listing title<input name="title" required/></label><label>Description<textarea name="description" required/></label><label>Category<select name="category">{['cooked_meals','bakery','produce','dairy','packaged','beverages'].map(x=><option key={x} value={x}>{x.replace('_',' ')}</option>)}</select></label><div className="row"><label>Quantity<input type="number" name="quantity" min="1" required/></label><label>Unit<input name="unit" defaultValue="meals" required/></label></div><label>Estimated meals<input type="number" name="estimatedMeals" min="0" required/></label><label>Pickup address<input name="pickupLocation" required/></label><label>City<input name="city" required/></label><div className="row"><label>Pickup starts<input name="pickupWindowStart" type="datetime-local" required/></label><label>Pickup ends<input name="pickupWindowEnd" type="datetime-local" required/></label></div><label>Expires at<input name="expiresAt" type="datetime-local" required/></label></Form>}
-function Dashboard(){const{user}=useAuth(),[items,S]=useState([]);useEffect(()=>{get('/listings?status='+ (user?.role==='donor'?'available':'claimed')).then(x=>S(x.items)).catch(()=>{})},[user]);return <section className="section page"><div className="eyebrow">YOUR COMMUNITY SPACE</div><h1>Hello, {user?.orgName||'neighbour'}.</h1><p className="sub">{user?.role==='donor'?'Your shared food listings':'Food your organization has claimed'}</p>{user?.role==='donor'&&<Link to="/donate" className="btn"><Plus size={17}/> Share a listing</Link>}<div className="grid dashboard-grid">{items.map(l=><ListingCard key={l._id} listing={l}/>)}</div>{!items.length&&<div className="empty">Nothing here just yet.</div>}</section>}
-function Guard({children}){const{user}=useAuth();return user?children:<NavigateLogin/>}function NavigateLogin(){return <Link to="/login" className="btn">Sign in to continue</Link>}
-export default function App(){return <AuthProvider><ToastProvider><Nav/><Routes><Route path="/" element={<Home/>}/><Route path="/listings" element={<Listings/>}/><Route path="/listings/:id" element={<Detail/>}/><Route path="/donate" element={<Guard><Donate/></Guard>}/><Route path="/dashboard" element={<Guard><Dashboard/></Guard>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="*" element={<section className="section page"><h1>Page not found</h1><Link to="/">Back home</Link></section>}/></Routes><footer><Link className="brand" to="/"><span className="logo"><Leaf/></span>foodbridge</Link><span>Good food belongs in good hands.</span></footer></ToastProvider></AuthProvider>}
+import React, { useEffect, useState } from 'react';
+import { Link, Routes, Route, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, Leaf, Menu, Plus, X } from 'lucide-react';
+import { get, post, patch } from './api/client.js';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { ToastProvider, useToast } from './context/ToastContext.jsx';
+import ListingCard from './components/ListingCard.jsx';
+import FilterBar from './components/FilterBar.jsx';
+import ImpactStats from './components/ImpactStats.jsx';
+import ConfirmModal from './components/ConfirmModal.jsx';
+import EmptyState from './components/EmptyState.jsx';
+import SkeletonCard from './components/SkeletonCard.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import StatusBadge from './components/StatusBadge.jsx';
+import { categories, tags, units, statusTabs } from './utils/constants.js';
+import { formatCategory, formatDate, formatTag, toLocalDateTimeInput } from './utils/format.js';
+
+const DEFAULT_FILTERS = {
+  search: '',
+  city: '',
+  category: '',
+  dietary: '',
+  sort: 'expiry',
+  expiringSoon: false,
+};
+
+function Nav() {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  return (
+    <header>
+      <Link className="brand" to="/" onClick={close}>
+        <span className="logo">
+          <Leaf />
+        </span>
+        foodbridge
+      </Link>
+      <button
+        type="button"
+        className="nav-toggle"
+        aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        {open ? <X size={18} /> : <Menu size={18} />}
+      </button>
+      <nav className={open ? 'open' : ''}>
+        <Link to="/listings" onClick={close}>
+          Find food
+        </Link>
+        {user?.role === 'donor' && (
+          <Link to="/donate" onClick={close}>
+            Donate
+          </Link>
+        )}
+        {user && (
+          <Link to="/dashboard" onClick={close}>
+            Dashboard
+          </Link>
+        )}
+        {user ? (
+          <>
+            <span className="nav-user">{user.orgName}</span>
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                logout();
+                close();
+              }}
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <Link to="/login" onClick={close}>
+              Sign in
+            </Link>
+            <Link className="btn small" to="/register" onClick={close}>
+              Join FoodBridge
+            </Link>
+          </>
+        )}
+      </nav>
+    </header>
+  );
+}
+
+function Home() {
+  const [stats, setStats] = useState({});
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    get('/stats').then(setStats).catch(() => {});
+    get('/listings?limit=3')
+      .then((res) => setItems(res.items || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <>
+      <section className="hero">
+        <div className="eyebrow">
+          <Leaf size={16} /> GOOD FOOD. GOOD NEIGHBOURS.
+        </div>
+        <h1>
+          Every meal has
+          <br />
+          <em>a place to go.</em>
+        </h1>
+        <p>
+          Connecting local food businesses with the community organizations who can put surplus food
+          to good use.
+        </p>
+        <div className="actions">
+          <Link className="btn" to="/listings">
+            Explore available food <ArrowRight size={17} />
+          </Link>
+          <Link className="textlink" to="/register">
+            Become a partner
+          </Link>
+        </div>
+        <div className="hero-art">
+          <span>Share what you have.</span>
+          <span>Find what you need.</span>
+          <span>Feed your community.</span>
+        </div>
+      </section>
+
+      <ImpactStats stats={stats} />
+
+      <section className="section">
+        <div className="section-title">
+          <div>
+            <div className="eyebrow">FRESHLY SHARED</div>
+            <h2>On the table today</h2>
+          </div>
+          <Link className="textlink" to="/listings">
+            See all listings <ArrowRight size={16} />
+          </Link>
+        </div>
+        {loading ? (
+          <div className="grid">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : items.length ? (
+          <div className="grid">
+            {items.map((listing) => (
+              <ListingCard key={listing._id} listing={listing} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="No listings posted yet"
+            description="Check back soon or join as a food donor to share surplus meals."
+          />
+        )}
+      </section>
+    </>
+  );
+}
+
+function Listings() {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState({ items: [], total: 0, page: 1, pages: 1 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ page: String(page), limit: '9', sort: filters.sort });
+    if (filters.search.trim()) params.set('search', filters.search.trim());
+    if (filters.city.trim()) params.set('city', filters.city.trim());
+    if (filters.category) params.set('category', filters.category);
+    if (filters.dietary) params.set('dietary', filters.dietary);
+    if (filters.expiringSoon) params.set('expiringSoon', 'true');
+
+    setLoading(true);
+    get(`/listings?${params.toString()}`)
+      .then((res) => setData(res))
+      .catch(() => setData({ items: [], total: 0, page: 1, pages: 1 }))
+      .finally(() => setLoading(false));
+  }, [filters, page]);
+
+  function updateFilters(patchValues) {
+    setFilters((prev) => ({ ...prev, ...patchValues }));
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setFilters(DEFAULT_FILTERS);
+    setPage(1);
+  }
+
+  return (
+    <section className="section page">
+      <div className="eyebrow">COMMUNITY FOOD BOARD</div>
+      <h1>Good food, shared.</h1>
+      <p className="sub">Find surplus food shared by local businesses, ready for pickup.</p>
+
+      <FilterBar filters={filters} onChange={updateFilters} onReset={resetFilters} />
+
+      {loading ? (
+        <div className="grid">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : data.items.length ? (
+        <>
+          <div className="grid">
+            {data.items.map((listing) => (
+              <ListingCard key={listing._id} listing={listing} />
+            ))}
+          </div>
+          {data.pages > 1 && (
+            <div className="pagination">
+              <button
+                type="button"
+                className="btn secondary small"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                Page {data.page} of {data.pages} ({data.total} total)
+              </span>
+              <button
+                type="button"
+                className="btn secondary small"
+                disabled={page >= data.pages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <EmptyState
+          title="No matching listings"
+          description="Try broadening your filters or clearing the search term."
+        >
+          <button type="button" className="btn secondary small" onClick={resetFilters}>
+            Reset filters
+          </button>
+        </EmptyState>
+      )}
+    </section>
+  );
+}
+
+function Detail() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const toast = useToast();
+  const [listing, setListing] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [pickupCode, setPickupCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null);
+
+  useEffect(() => {
+    setLoading(true);
+    get(`/listings/${id}`)
+      .then((res) => setListing(res.listing))
+      .catch(() => setListing(null))
+      .finally(() => setLoading(false));
+  }, [id, user?._id]);
+
+  if (loading) {
+    return (
+      <section className="section page detail">
+        <div className="skeleton" />
+      </section>
+    );
+  }
+
+  if (!listing) {
+    return (
+      <section className="section page detail">
+        <EmptyState
+          title="Listing not found"
+          description="This listing may have been removed or the link is invalid."
+        >
+          <Link to="/listings" className="btn secondary small">
+            Back to listings
+          </Link>
+        </EmptyState>
+      </section>
+    );
+  }
+
+  const userId = String(user?._id || user?.id || '');
+  const donorId = String(listing.donor?._id || listing.donor || '');
+  const claimedById = String(listing.claimedBy?._id || listing.claimedBy || '');
+  const isOwner = Boolean(userId && userId === donorId);
+  const isClaimer = Boolean(userId && userId === claimedById);
+  const isExpired = new Date(listing.expiresAt) <= new Date();
+
+  async function runAction(fn, message) {
+    setBusy(true);
+    try {
+      const res = await fn();
+      setListing(res.listing);
+      setPickupCode('');
+      setConfirmAction(null);
+      toast(message);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleComplete(e) {
+    e.preventDefault();
+    await runAction(
+      () => post(`/listings/${id}/complete`, { pickupCode }),
+      'Handoff confirmed — thank you for rescuing this food!',
+    );
+  }
+
+  return (
+    <section className="section page detail">
+      <Link to="/listings" className="textlink">
+        ← All listings
+      </Link>
+
+      <div className="detail-header">
+        <div className="eyebrow">
+          {listing.city} · {formatCategory(listing.category)}
+        </div>
+        <StatusBadge status={listing.status} />
+      </div>
+
+      <h1>{listing.title}</h1>
+      <p className="sub">{listing.description}</p>
+
+      {(listing.dietaryTags?.length > 0 || listing.allergens?.length > 0) && (
+        <div className="tags">
+          {listing.dietaryTags?.map((tag) => (
+            <span className="tag" key={tag}>
+              {formatTag(tag)}
+            </span>
+          ))}
+          {listing.allergens?.map((allergen) => (
+            <span className="tag allergen" key={allergen}>
+              Contains {allergen}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="card info">
+        <div className="info-grid">
+          <div className="info-item">
+            <small>Volume</small>
+            <span>
+              <b>{listing.estimatedMeals}</b> estimated meals ({listing.quantity} {listing.unit})
+            </span>
+          </div>
+          <div className="info-item">
+            <small>Shared by</small>
+            <span>{listing.donor?.orgName || 'Local partner'}</span>
+          </div>
+          <div className="info-item">
+            <small>Pickup location</small>
+            <span>
+              {listing.pickupLocation}, {listing.city}
+            </span>
+          </div>
+          <div className="info-item">
+            <small>Pickup window</small>
+            <span>
+              {formatDate(listing.pickupWindowStart)} – {formatDate(listing.pickupWindowEnd)}
+            </span>
+          </div>
+          <div className="info-item">
+            <small>Best before</small>
+            <span>{formatDate(listing.expiresAt)}</span>
+          </div>
+          {listing.claimedBy && (
+            <div className="info-item">
+              <small>Claimed by</small>
+              <span>{listing.claimedBy.orgName || 'Recipient organization'}</span>
+            </div>
+          )}
+        </div>
+
+        {listing.notes && (
+          <div className="info-item">
+            <small>Pickup notes</small>
+            <span>{listing.notes}</span>
+          </div>
+        )}
+
+        {listing.pickupCode && (
+          <div className="code-box">
+            <div className="eyebrow">PRIVATE PICKUP CODE</div>
+            <div className="code">{listing.pickupCode}</div>
+            <span>
+              {isClaimer
+                ? 'Share this code with the donor when collecting your pickup.'
+                : 'Ask the recipient organization for this code to confirm handoff.'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="actions">
+        {user?.role === 'recipient' && listing.status === 'available' && !isExpired && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              runAction(
+                () => post(`/listings/${id}/claim`, {}),
+                'Claim confirmed — your pickup code is ready.',
+              )
+            }
+          >
+            {busy ? 'Claiming…' : 'Claim this food'}
+          </button>
+        )}
+
+        {isClaimer && listing.status === 'claimed' && (
+          <button
+            type="button"
+            className="btn danger"
+            disabled={busy}
+            onClick={() => setConfirmAction('release')}
+          >
+            Release claim
+          </button>
+        )}
+
+        {isOwner && listing.status === 'available' && (
+          <Link to={`/listings/${id}/edit`} className="btn secondary">
+            Edit listing
+          </Link>
+        )}
+
+        {isOwner && (listing.status === 'available' || listing.status === 'claimed') && (
+          <button
+            type="button"
+            className="btn danger"
+            disabled={busy}
+            onClick={() => setConfirmAction('cancel')}
+          >
+            Cancel listing
+          </button>
+        )}
+
+        {!user && listing.status === 'available' && (
+          <Link to="/login" className="btn">
+            Sign in to claim
+          </Link>
+        )}
+      </div>
+
+      {isOwner && listing.status === 'claimed' && (
+        <div className="card info">
+          <strong>Confirm handoff</strong>
+          <p className="sub">Enter the recipient&apos;s 6-character pickup code to mark completed.</p>
+          <form className="complete-form" onSubmit={handleComplete}>
+            <input
+              type="text"
+              placeholder="CODE"
+              aria-label="Pickup code"
+              value={pickupCode}
+              onChange={(e) => setPickupCode(e.target.value.toUpperCase())}
+              required
+              minLength={4}
+              maxLength={12}
+            />
+            <button className="btn" disabled={busy}>
+              {busy ? 'Verifying…' : 'Mark completed'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={confirmAction === 'release'}
+        title="Release this claim?"
+        description="The listing will become available again for other organizations to claim."
+        confirmLabel="Release claim"
+        danger
+        busy={busy}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() =>
+          runAction(
+            () => post(`/listings/${id}/cancel-claim`, {}),
+            'Claim released — listing is available again.',
+          )
+        }
+      />
+
+      <ConfirmModal
+        open={confirmAction === 'cancel'}
+        title="Cancel this listing?"
+        description="This marks the listing as cancelled and stops new pickups."
+        confirmLabel="Cancel listing"
+        danger
+        busy={busy}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() =>
+          runAction(() => post(`/listings/${id}/cancel`, {}), 'Listing cancelled.')
+        }
+      />
+    </section>
+  );
+}
+
+function Form({ title, submit, error, busy, submitLabel = 'Continue', children, footer }) {
+  return (
+    <section className="form-wrap">
+      <form className="form" onSubmit={submit}>
+        <div className="eyebrow">FOODBRIDGE COMMUNITY</div>
+        <h2>{title}</h2>
+        {children}
+        {error && <p className="error">{error}</p>}
+        <button className="btn" disabled={busy}>
+          {busy ? 'Saving…' : submitLabel} {!busy && <ArrowRight size={16} />}
+        </button>
+        {footer}
+      </form>
+    </section>
+  );
+}
+
+function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      login(await post('/auth/login', { email, password }));
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Form
+      title="Welcome back"
+      submit={submit}
+      error={error}
+      busy={busy}
+      submitLabel="Sign in"
+      footer={
+        <p className="form-foot">
+          New to FoodBridge?{' '}
+          <Link to="/register" className="textlink">
+            Create an account
+          </Link>
+        </p>
+      }
+    >
+      <label>
+        Email
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      <label>
+        Password
+        <input
+          type="password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      <div className="demo">
+        <button
+          type="button"
+          onClick={() => {
+            setEmail('donor@foodbridge.demo');
+            setPassword('FoodBridge123!');
+          }}
+        >
+          Fill donor demo
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setEmail('recipient@foodbridge.demo');
+            setPassword('FoodBridge123!');
+          }}
+        >
+          Fill recipient demo
+        </button>
+      </div>
+    </Form>
+  );
+}
+
+function Register() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      login(await post('/auth/register', data));
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Form
+      title="Join your food community"
+      submit={submit}
+      error={error}
+      busy={busy}
+      submitLabel="Create account"
+      footer={
+        <p className="form-foot">
+          Already have an account?{' '}
+          <Link to="/login" className="textlink">
+            Sign in
+          </Link>
+        </p>
+      }
+    >
+      <label>
+        Organization
+        <input name="orgName" required minLength={2} />
+      </label>
+      <label>
+        Email
+        <input name="email" type="email" required />
+      </label>
+      <label>
+        Password
+        <input name="password" type="password" minLength={8} required />
+      </label>
+      <label>
+        I am a
+        <select name="role" defaultValue="recipient">
+          <option value="recipient">Recipient organization</option>
+          <option value="donor">Food donor</option>
+        </select>
+      </label>
+      <label>
+        City
+        <input name="city" required minLength={2} />
+      </label>
+      <label>
+        Address
+        <input name="address" required minLength={3} />
+      </label>
+      <label>
+        Phone
+        <input name="phone" required minLength={5} />
+      </label>
+    </Form>
+  );
+}
+
+function ListingForm({ mode = 'create' }) {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [initial, setInitial] = useState(null);
+  const [loading, setLoading] = useState(mode === 'edit');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'edit' || !id) return;
+    get(`/listings/${id}`)
+      .then((res) => {
+        setInitial(res.listing);
+        setSelectedTags(res.listing.dietaryTags || []);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [mode, id]);
+
+  function toggleTag(tag) {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag],
+    );
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    const raw = Object.fromEntries(new FormData(e.currentTarget));
+    const payload = {
+      title: raw.title,
+      description: raw.description,
+      category: raw.category,
+      dietaryTags: selectedTags,
+      quantity: Number(raw.quantity),
+      unit: raw.unit,
+      estimatedMeals: Number(raw.estimatedMeals),
+      pickupLocation: raw.pickupLocation,
+      city: raw.city,
+      pickupWindowStart: raw.pickupWindowStart,
+      pickupWindowEnd: raw.pickupWindowEnd,
+      expiresAt: raw.expiresAt,
+      allergens: raw.allergens
+        ? raw.allergens
+            .split(',')
+            .map((a) => a.trim())
+            .filter(Boolean)
+        : [],
+      notes: raw.notes || undefined,
+    };
+
+    try {
+      if (mode === 'edit') {
+        await patch(`/listings/${id}`, payload);
+        toast('Listing updated');
+        navigate(`/listings/${id}`);
+      } else {
+        const res = await post('/listings', payload);
+        toast('Food listing shared with your community');
+        navigate(`/listings/${res.listing._id}`);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <section className="section page">
+        <div className="skeleton" />
+      </section>
+    );
+  }
+
+  return (
+    <Form
+      title={mode === 'edit' ? 'Edit listing' : 'Share surplus food'}
+      submit={submit}
+      error={error}
+      busy={busy}
+      submitLabel={mode === 'edit' ? 'Save changes' : 'Publish listing'}
+    >
+      <label>
+        Listing title
+        <input name="title" defaultValue={initial?.title || ''} required minLength={3} />
+      </label>
+      <label>
+        Description
+        <textarea
+          name="description"
+          defaultValue={initial?.description || ''}
+          required
+          minLength={5}
+        />
+      </label>
+      <label>
+        Category
+        <select name="category" defaultValue={initial?.category || 'cooked_meals'}>
+          {Object.entries(categories).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="row">
+        <label>
+          Quantity
+          <input
+            type="number"
+            name="quantity"
+            min="1"
+            defaultValue={initial?.quantity || ''}
+            required
+          />
+        </label>
+        <label>
+          Unit
+          <select name="unit" defaultValue={initial?.unit || 'meals'}>
+            {units.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        Estimated meals
+        <input
+          type="number"
+          name="estimatedMeals"
+          min="0"
+          defaultValue={initial?.estimatedMeals ?? ''}
+          required
+        />
+      </label>
+      <div>
+        <small style={{ fontSize: 12, fontWeight: 700, color: '#425047' }}>Dietary tags</small>
+        <div className="checkbox-grid" style={{ marginTop: 8 }}>
+          {tags.map((tag) => (
+            <label className="chip-check" key={tag}>
+              <input
+                type="checkbox"
+                checked={selectedTags.includes(tag)}
+                onChange={() => toggleTag(tag)}
+              />
+              {formatTag(tag)}
+            </label>
+          ))}
+        </div>
+      </div>
+      <label>
+        Allergens (comma-separated)
+        <input
+          name="allergens"
+          placeholder="e.g. wheat, milk, nuts"
+          defaultValue={initial?.allergens?.join(', ') || ''}
+        />
+      </label>
+      <label>
+        Pickup address
+        <input
+          name="pickupLocation"
+          defaultValue={initial?.pickupLocation || user?.address || ''}
+          required
+        />
+      </label>
+      <label>
+        City
+        <input name="city" defaultValue={initial?.city || user?.city || ''} required />
+      </label>
+      <div className="row">
+        <label>
+          Pickup starts
+          <input
+            name="pickupWindowStart"
+            type="datetime-local"
+            defaultValue={toLocalDateTimeInput(initial?.pickupWindowStart)}
+            required
+          />
+        </label>
+        <label>
+          Pickup ends
+          <input
+            name="pickupWindowEnd"
+            type="datetime-local"
+            defaultValue={toLocalDateTimeInput(initial?.pickupWindowEnd)}
+            required
+          />
+        </label>
+      </div>
+      <label>
+        Expires at
+        <input
+          name="expiresAt"
+          type="datetime-local"
+          defaultValue={toLocalDateTimeInput(initial?.expiresAt)}
+          required
+        />
+      </label>
+      <label>
+        Pickup notes (optional)
+        <textarea
+          name="notes"
+          placeholder="Loading dock details, ring bell, bring insulated bags..."
+          defaultValue={initial?.notes || ''}
+        />
+      </label>
+    </Form>
+  );
+}
+
+function Dashboard() {
+  const { user } = useAuth();
+  const [status, setStatus] = useState('all');
+  const [items, setItems] = useState([]);
+  const [myStats, setMyStats] = useState({ count: 0, meals: 0, co2ePreventedKg: 0, activeCount: 0 });
+  const [loading, setLoading] = useState(true);
+
+  const visibleTabs =
+    user?.role === 'donor'
+      ? statusTabs
+      : statusTabs.filter((t) => t.value !== 'available');
+
+  useEffect(() => {
+    get('/stats/me').then(setMyStats).catch(() => {});
+  }, [user?._id]);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams({ mine: 'true', status, limit: '24' });
+    get(`/listings?${params.toString()}`)
+      .then((res) => setItems(res.items || []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  }, [status, user?._id]);
+
+  return (
+    <section className="section page">
+      <div className="eyebrow">YOUR COMMUNITY SPACE</div>
+      <h1>Hello, {user?.orgName || 'neighbour'}.</h1>
+      <p className="sub">
+        {user?.role === 'donor'
+          ? 'Manage the surplus listings you have shared and confirm pickups.'
+          : 'Track food pickups your organization has claimed and completed.'}
+      </p>
+
+      <ImpactStats
+        compact
+        items={[
+          ['Completed rescues', myStats.count || 0],
+          ['Meals rescued', myStats.meals || 0],
+          ['Active listings', myStats.activeCount || 0],
+          ['CO₂e prevented', `${myStats.co2ePreventedKg || 0} kg`],
+        ]}
+      />
+
+      {user?.role === 'donor' && (
+        <Link to="/donate" className="btn">
+          <Plus size={17} /> Share a listing
+        </Link>
+      )}
+
+      <div className="tabs" role="tablist" aria-label="Filter your listings by status">
+        {visibleTabs.map((tab) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={status === tab.value}
+            key={tab.value}
+            className={`tab ${status === tab.value ? 'active' : ''}`}
+            onClick={() => setStatus(tab.value)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="dashboard-grid">
+        {loading ? (
+          <div className="grid">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : items.length ? (
+          <div className="grid">
+            {items.map((listing) => (
+              <ListingCard key={listing._id} listing={listing} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Nothing here just yet"
+            description={
+              user?.role === 'donor'
+                ? 'Share a new surplus listing to get it in front of local organizations.'
+                : 'Browse the community food board to claim available surplus food.'
+            }
+          >
+            <Link
+              to={user?.role === 'donor' ? '/donate' : '/listings'}
+              className="btn secondary small"
+            >
+              {user?.role === 'donor' ? 'Share surplus food' : 'Explore available food'}
+            </Link>
+          </EmptyState>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <Nav />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/listings" element={<Listings />} />
+          <Route path="/listings/:id" element={<Detail />} />
+          <Route
+            path="/listings/:id/edit"
+            element={
+              <ProtectedRoute role="donor">
+                <ListingForm mode="edit" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/donate"
+            element={
+              <ProtectedRoute role="donor">
+                <ListingForm mode="create" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route
+            path="*"
+            element={
+              <section className="section page">
+                <EmptyState title="Page not found" description="That page does not exist.">
+                  <Link to="/" className="btn secondary small">
+                    Back home
+                  </Link>
+                </EmptyState>
+              </section>
+            }
+          />
+        </Routes>
+        <footer>
+          <Link className="brand" to="/">
+            <span className="logo">
+              <Leaf />
+            </span>
+            foodbridge
+          </Link>
+          <span>Good food belongs in good hands.</span>
+        </footer>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
