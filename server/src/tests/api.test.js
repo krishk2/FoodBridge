@@ -313,8 +313,24 @@ describe('FoodBridge API', () => {
     const created = await request(app)
       .post('/api/listings')
       .set('Authorization', `Bearer ${dt}`)
-      .send(body({ imageUrl: '/images/pappu-rice.jpg' }));
+      .send(body({ imageUrl: '/images/pappu-rice.jpg', location: { lat: 17.4401, lng: 78.3489 } }));
     expect(created.status).toBe(201);
     expect(created.body.listing.imageUrl).toBe('/images/pappu-rice.jpg');
+    expect(created.body.listing.location.lat).toBe(17.4401);
+  });
+
+  it('serves real Ridge regression ML metrics and dish predictions', async () => {
+    const info = await request(app).get('/api/ml/info');
+    expect(info.status).toBe(200);
+    expect(info.body.metrics.samples).toBe(3000);
+    expect(info.body.metrics.r2).toBeGreaterThan(0.5);
+
+    const pred = await request(app)
+      .post('/api/ml/predict')
+      .send({ students: 600, day: 'Saturday', items: [{ dish: 'biryani', cookedKg: 50 }] });
+    expect(pred.status).toBe(200);
+    expect(pred.body.items[0].key).toBe('biryani');
+    expect(pred.body.items[0].leftoverKg).toBeGreaterThan(0);
+    expect(pred.body.metrics.mae).toBeGreaterThan(0);
   });
 });

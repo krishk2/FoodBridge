@@ -24,6 +24,12 @@ const baseListingSchema = z.object({
       message: 'Image URL must be an http(s) URL or local /images path',
     })
     .optional(),
+  location: z
+    .object({
+      lat: z.coerce.number().min(-90).max(90),
+      lng: z.coerce.number().min(-180).max(180),
+    })
+    .optional(),
   notes: z.string().trim().max(500).optional(),
 });
 

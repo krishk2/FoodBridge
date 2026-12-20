@@ -147,6 +147,17 @@ export async function seed() {
     },
   ];
 
+  const coords = [
+    { lat: 17.4401, lng: 78.3489 }, // Gachibowli Block A
+    { lat: 17.4483, lng: 78.3915 }, // Madhapur Block C
+    { lat: 17.4455, lng: 78.3498 }, // Campus Main Dining Hall
+    { lat: 17.4562, lng: 78.3685 }, // Kondapur Road Mess
+    { lat: 17.4342, lng: 78.3827 }, // Raidurg Hostel
+    { lat: 17.4399, lng: 78.4983 }, // Secunderabad Hostel
+    { lat: 17.4948, lng: 78.3996 }, // Kukatpally Block
+    { lat: 17.4699, lng: 78.3578 }, // Kondapur Gate
+  ];
+
   let claimedListing = null;
 
   for (let i = 0; i < items.length; i += 1) {
@@ -173,6 +184,7 @@ export async function seed() {
       expiresAt: new Date(Date.now() + 8 * 3600000),
       allergens: sample.allergens,
       imageUrl: sample.imageUrl,
+      location: coords[i % coords.length],
       donor: donor._id,
       status: isCompleted ? 'completed' : isClaimed ? 'claimed' : 'available',
       claimedBy: isCompleted || isClaimed ? ngos[i % ngos.length]._id : null,

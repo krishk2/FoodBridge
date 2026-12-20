@@ -27,6 +27,10 @@ const schema = new mongoose.Schema(
     expiresAt: { type: Date, required: true, index: true },
     allergens: [String],
     imageUrl: { type: String, default: '' },
+    location: {
+      lat: { type: Number },
+      lng: { type: Number },
+    },
     donor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     claimedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     claimedAt: Date,
