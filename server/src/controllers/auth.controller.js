@@ -1,0 +1,2 @@
+import User from '../models/User.js';import {signToken} from '../utils/jwt.js';import AppError from '../utils/AppError.js';
+export async function register(req,res){const user=await User.create(req.body);res.status(201).json({user,token:signToken(user.id)})}export async function login(req,res){const user=await User.findOne({email:req.body.email}).select('+password');if(!user||!await user.checkPassword(req.body.password))throw new AppError('Email or password is incorrect',401);res.json({user,token:signToken(user.id)})}export const me=(req,res)=>res.json({user:req.user});
