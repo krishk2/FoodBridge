@@ -4,10 +4,10 @@ FoodBridge connects local restaurants, bakeries, grocers and caterers with shelt
 
 ## Features
 
-- Browse public food listings by category, city, dietary tag, expiry and search, with server pagination.
-- Donors create, edit and cancel available listings. Recipients claim food and receive a pickup code; donors confirm handoff to complete a rescue.
-- Public community impact totals and role-specific account flows.
-- Responsive editorial interface with loading placeholders, empty states and toast feedback.
+- Browse public food listings by search term, category, city, dietary tag, expiring-soon window, and sort order, with server-side pagination.
+- Donors create, edit, and cancel available listings with dietary tags, allergens, and pickup notes. Recipients claim food and receive a private 6-character pickup code (and can release claims); donors enter the code to confirm handoff and complete a rescue.
+- Public community impact totals plus a role-scoped dashboard (`?mine=true`) with personal rescue stats and status tabs.
+- Responsive editorial interface with mobile navigation, confirmation modals, loading skeletons, empty states, and toast feedback.
 
 ## Stack
 
@@ -52,7 +52,7 @@ stateDiagram-v2
 | GET | `/api/stats` | Public | Community impact aggregation |
 | GET | `/api/stats/me` | Signed in | Personal impact totals |
 
-Listing filters include `search`, `category`, `dietary`, `city`, `status`, `expiringSoon=true`, `sort`, `page` and `limit`.
+Listing filters include `search`, `category`, `dietary`, `city`, `status` (including `all` with `mine=true`), `mine=true`, `expiringSoon=true`, `includeExpired=true`, `sort`, `page` and `limit`.
 
 ## Setup and run
 
