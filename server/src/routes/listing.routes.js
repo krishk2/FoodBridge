@@ -1,1 +1,25 @@
-import {Router} from 'express';import {protect,optionalAuth,requireRole} from '../middleware/auth.js';import validate from '../middleware/validate.js';import asyncHandler from '../utils/asyncHandler.js';import {listingSchema} from '../validators/listing.validator.js';import * as c from '../controllers/listing.controller.js';const r=Router();r.get('/',asyncHandler(c.list));r.get('/:id',optionalAuth,asyncHandler(c.detail));r.post('/',protect,requireRole('donor'),validate(listingSchema),asyncHandler(c.create));r.patch('/:id',protect,requireRole('donor'),validate(listingSchema.partial()),asyncHandler(c.update));r.delete('/:id',protect,requireRole('donor'),asyncHandler(c.remove));r.post('/:id/claim',protect,requireRole('recipient'),asyncHandler(c.claim));r.post('/:id/cancel-claim',protect,requireRole('recipient'),asyncHandler(c.cancelClaim));r.post('/:id/complete',protect,requireRole('donor'),asyncHandler(c.complete));r.post('/:id/cancel',protect,requireRole('donor'),asyncHandler(c.cancel));export default r;
+import { Router } from 'express';
+import { protect, optionalAuth, requireRole } from '../middleware/auth.js';
+import validate from '../middleware/validate.js';
+import asyncHandler from '../utils/asyncHandler.js';
+import {
+  listingSchema,
+  updateListingSchema,
+  completeListingSchema,
+} from '../validators/listing.validator.js';
+import * as c from '../controllers/listing.controller.js';
+
+const router = Router();
+
+router.get('/', optionalAuth, asyncHandler(c.list));
+router.get('/:id', optionalAuth, asyncHandler(c.detail));
+router.post('/', protect, requireRole('donor'), validate(listingSchema), asyncHandler(c.create));
+router.patch('/:id', protect, requireRole('donor'), validate(updateListingSchema), asyncHandler(c.update));
+router.delete('/:id', protect, requireRole('donor'), asyncHandler(c.remove));
+router.post('/:id/claim', protect, requireRole('recipient'), asyncHandler(c.claim));
+router.post('/:id/cancel-claim', protect, requireRole('recipient'), asyncHandler(c.cancelClaim));
+router.post('/:id/complete', protect, requireRole('donor'), validate(completeListingSchema), asyncHandler(c.complete));
+router.post('/:id/cancel', protect, requireRole('donor'), asyncHandler(c.cancel));
+
+export default router;
+

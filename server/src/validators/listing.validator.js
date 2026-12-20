@@ -1,1 +1,47 @@
-import {z} from 'zod';export const listingSchema=z.object({title:z.string().min(3),description:z.string().min(5),category:z.enum(['cooked_meals','bakery','produce','dairy','packaged','beverages']),dietaryTags:z.array(z.string()).default([]),quantity:z.coerce.number().positive(),unit:z.string().min(1),estimatedMeals:z.coerce.number().nonnegative(),pickupLocation:z.string().min(2),city:z.string().min(2),pickupWindowStart:z.coerce.date(),pickupWindowEnd:z.coerce.date(),expiresAt:z.coerce.date(),allergens:z.array(z.string()).default([]),notes:z.string().optional()});
+import { z } from 'zod';
+import { CATEGORIES, DIETARY_TAGS, UNITS } from '../constants/domain.js';
+
+const baseListingSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  description: z.string().trim().min(5).max(1000),
+  category: z.enum(CATEGORIES),
+  dietaryTags: z.array(z.enum(DIETARY_TAGS)).default([]),
+  quantity: z.coerce.number().positive(),
+  unit: z.enum(UNITS).or(z.string().trim().min(1).max(30)),
+  estimatedMeals: z.coerce.number().nonnegative(),
+  pickupLocation: z.string().trim().min(2).max(200),
+  city: z.string().trim().min(2).max(80),
+  pickupWindowStart: z.coerce.date(),
+  pickupWindowEnd: z.coerce.date(),
+  expiresAt: z.coerce.date(),
+  allergens: z.array(z.string().trim().min(1).max(50)).default([]),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const listingSchema = baseListingSchema
+  .refine((d) => d.pickupWindowEnd > d.pickupWindowStart, {
+    message: 'Pickup window end must be after start',
+    path: ['pickupWindowEnd'],
+  })
+  .refine((d) => d.expiresAt >= d.pickupWindowStart, {
+    message: 'Expiry must not be before pickup window starts',
+    path: ['expiresAt'],
+  });
+
+export const updateListingSchema = baseListingSchema.partial().refine(
+  (d) => !d.pickupWindowStart || !d.pickupWindowEnd || d.pickupWindowEnd > d.pickupWindowStart,
+  {
+    message: 'Pickup window end must be after start',
+    path: ['pickupWindowEnd'],
+  },
+);
+
+export const completeListingSchema = z.object({
+  pickupCode: z
+    .string()
+    .trim()
+    .min(4)
+    .max(12)
+    .transform((v) => v.toUpperCase()),
+});
+
