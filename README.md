@@ -83,7 +83,7 @@ Add project screenshots under [`docs/screenshots/`](docs/screenshots/). No scree
 
 Document 3–5 actual development activities here. Record what you did and learned; do not claim tools or AI usage that did not happen.
 
-1. **Activity:** [Describe a real change] — **What I learned:** [Add reflection]
+1. **Activity:** Fixed Vite `ECONNREFUSED` proxy errors by catching and fixing the native Node.js 22 ESM startup crash in `server/src/utils/push.js` (`import webpush from 'web-push'` → `import * as webpush from 'web-push'`, commit `211ff16`) — **What I learned:** Vitest/Vite can shim default imports for CommonJS packages and pass tests even when native Node.js ESM fails at runtime, so a direct Node boot check catches CJS/ESM interop bugs before running dev servers.
 2. **Activity:** [Describe a real change] — **What I learned:** [Add reflection]
 3. **Activity:** [Describe a real change] — **What I learned:** [Add reflection]
 4. **Activity (optional):** [Describe a real change] — **What I learned:** [Add reflection]
