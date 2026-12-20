@@ -17,6 +17,13 @@ const baseListingSchema = z.object({
   pickupWindowEnd: z.coerce.date(),
   expiresAt: z.coerce.date(),
   allergens: z.array(z.string().trim().min(1).max(50)).default([]),
+  imageUrl: z
+    .string()
+    .trim()
+    .refine((v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v), {
+      message: 'Image URL must be an http(s) URL or local /images path',
+    })
+    .optional(),
   notes: z.string().trim().max(500).optional(),
 });
 

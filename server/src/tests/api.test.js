@@ -299,4 +299,22 @@ describe('FoodBridge API', () => {
     expect(list.status).toBe(200);
     expect(list.body.messages).toHaveLength(1);
   });
+
+  it('exposes auth config, handles unconfigured Google OAuth, and stores meal images', async () => {
+    const cfg = await request(app).get('/api/auth/config');
+    expect(cfg.status).toBe(200);
+    expect(cfg.body).toHaveProperty('googleClientId');
+
+    const oauth = await request(app)
+      .post('/api/auth/google')
+      .send({ idToken: 'fake-google-id-token-123456', role: 'recipient' });
+    expect([401, 503]).toContain(oauth.status);
+
+    const created = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${dt}`)
+      .send(body({ imageUrl: '/images/pappu-rice.jpg' }));
+    expect(created.status).toBe(201);
+    expect(created.body.listing.imageUrl).toBe('/images/pappu-rice.jpg');
+  });
 });

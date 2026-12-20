@@ -1,1 +1,5 @@
-import jwt from 'jsonwebtoken';export const signToken=id=>jwt.sign({id},process.env.JWT_SECRET||'foodbridge-development-secret',{expiresIn:process.env.JWT_EXPIRES_IN||'7d'});
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+
+export const signToken = (id) =>
+  jwt.sign({ id }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });

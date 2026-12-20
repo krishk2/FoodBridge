@@ -26,6 +26,7 @@ const schema = new mongoose.Schema(
     pickupWindowEnd: { type: Date, required: true },
     expiresAt: { type: Date, required: true, index: true },
     allergens: [String],
+    imageUrl: { type: String, default: '' },
     donor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     claimedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     claimedAt: Date,

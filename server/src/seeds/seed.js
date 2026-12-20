@@ -59,6 +59,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 42,
       allergens: [],
+      imageUrl: '/images/pappu-rice.jpg',
     },
     {
       title: 'Idli & Coconut Chutney',
@@ -70,6 +71,7 @@ export async function seed() {
       unit: 'meals',
       estimatedMeals: 40,
       allergens: ['peanuts'],
+      imageUrl: '/images/idli-chutney.jpg',
     },
     {
       title: 'Chapati & Paneer Curry',
@@ -81,6 +83,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 36,
       allergens: ['wheat', 'milk'],
+      imageUrl: '/images/chapati-paneer.jpg',
     },
     {
       title: 'Hyderabadi Chicken Biryani',
@@ -92,6 +95,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 30,
       allergens: ['milk'],
+      imageUrl: '/images/biryani.jpg',
     },
     {
       title: 'Curd Rice & Lemon Pickle',
@@ -103,6 +107,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 24,
       allergens: ['milk'],
+      imageUrl: '/images/pappu-rice.jpg',
     },
     {
       title: 'Evening Poha & Chai Snacks',
@@ -114,6 +119,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 22,
       allergens: ['peanuts'],
+      imageUrl: '/images/poha.jpg',
     },
     {
       title: 'Rasam & Veg Pulao',
@@ -125,6 +131,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 33,
       allergens: [],
+      imageUrl: '/images/biryani.jpg',
     },
     {
       title: 'Rava Upma & Ginger Chutney',
@@ -136,6 +143,7 @@ export async function seed() {
       unit: 'kg',
       estimatedMeals: 28,
       allergens: ['wheat'],
+      imageUrl: '/images/idli-chutney.jpg',
     },
   ];
 
@@ -164,6 +172,7 @@ export async function seed() {
       pickupWindowEnd: new Date(start.getTime() + 3 * 3600000),
       expiresAt: new Date(Date.now() + 8 * 3600000),
       allergens: sample.allergens,
+      imageUrl: sample.imageUrl,
       donor: donor._id,
       status: isCompleted ? 'completed' : isClaimed ? 'claimed' : 'available',
       claimedBy: isCompleted || isClaimed ? ngos[i % ngos.length]._id : null,
