@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, Routes, Route, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Leaf, Menu, Plus, X } from 'lucide-react';
+import { Link, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, Leaf, Plus } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { get, post, patch, del } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider, useToast } from './context/ToastContext.jsx';
+import Navbar from './components/Navbar.jsx';
+import Footer from './components/Footer.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import ScrollToTop from './components/ScrollToTop.jsx';
 import ListingCard from './components/ListingCard.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import ImpactStats from './components/ImpactStats.jsx';
@@ -26,6 +30,28 @@ import {
   mealImagePresets,
 } from './utils/constants.js';
 import { formatCategory, formatDate, formatTag, toLocalDateTimeInput } from './utils/format.js';
+
+const PAGE_TITLES = {
+  '/': 'FoodBridge — College Mess Surplus Rescue',
+  '/listings': 'Mess Board | FoodBridge',
+  '/map': 'Campus Map | FoodBridge',
+  '/predict': 'ML Surplus Predictor | FoodBridge',
+  '/about': 'About & FAQ | FoodBridge',
+  '/donate': 'Share Surplus Food | FoodBridge',
+  '/dashboard': 'Dashboard | FoodBridge',
+  '/login': 'Sign in | FoodBridge',
+  '/register': 'Join Campus | FoodBridge',
+  '/privacy': 'Privacy Policy | FoodBridge',
+  '/terms': 'Terms of Use | FoodBridge',
+};
+
+function DocumentTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = PAGE_TITLES[pathname] || 'FoodBridge — College Mess Surplus Rescue';
+  }, [pathname]);
+  return null;
+}
 
 function createAuthedSocket() {
   const token = localStorage.getItem('foodbridge_token');
@@ -59,83 +85,6 @@ const DEFAULT_FILTERS = {
   sort: 'expiry',
   expiringSoon: false,
 };
-
-function Nav() {
-  const { user, logout } = useAuth();
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-
-  return (
-    <>
-      <div className="saffron-strip" />
-      <header>
-        <Link className="brand" to="/" onClick={close}>
-          <span className="logo">
-            <Leaf />
-          </span>
-          foodbridge
-        </Link>
-        <button
-          type="button"
-          className="nav-toggle"
-          aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={open}
-          onClick={() => setOpen((prev) => !prev)}
-        >
-          {open ? <X size={18} /> : <Menu size={18} />}
-        </button>
-        <nav className={open ? 'open' : ''}>
-          <Link to="/listings" onClick={close}>
-            Mess Board
-          </Link>
-          <Link to="/map" onClick={close}>
-            Map
-          </Link>
-          <Link to="/predict" onClick={close}>
-            ML Estimator
-          </Link>
-          <Link to="/about" onClick={close}>
-            About & FAQ
-          </Link>
-          {user?.role === 'donor' && (
-            <Link to="/donate" onClick={close}>
-              Share Food
-            </Link>
-          )}
-          {user && (
-            <Link to="/dashboard" onClick={close}>
-              Dashboard
-            </Link>
-          )}
-          {user ? (
-            <>
-              <span className="nav-user">{user.orgName}</span>
-              <button
-                type="button"
-                className="linkbtn"
-                onClick={() => {
-                  logout();
-                  close();
-                }}
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" onClick={close}>
-                Sign in
-              </Link>
-              <Link className="btn small" to="/register" onClick={close}>
-                Join Campus
-              </Link>
-            </>
-          )}
-        </nav>
-      </header>
-    </>
-  );
-}
 
 function Home() {
   const [stats, setStats] = useState({});
@@ -1663,67 +1612,129 @@ function About() {
   );
 }
 
+function LegalPage({ title, summary, points }) {
+  return (
+    <section className="section page detail">
+      <div className="eyebrow">FOODBRIDGE LEGAL</div>
+      <h1>{title}</h1>
+      <p className="sub">{summary}</p>
+      <div className="faq-list">
+        {points.map(([heading, body]) => (
+          <div className="card" key={heading}>
+            <h3>{heading}</h3>
+            <p>{body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
-        <SocketNotifier />
-        <Nav />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/listings" element={<Listings />} />
-          <Route path="/listings/:id" element={<Detail />} />
-          <Route path="/map" element={<CampusMap />} />
-          <Route path="/predict" element={<Predict />} />
-          <Route path="/about" element={<About />} />
-          <Route
-            path="/listings/:id/edit"
-            element={
-              <ProtectedRoute role="donor">
-                <ListingForm mode="edit" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/donate"
-            element={
-              <ProtectedRoute role="donor">
-                <ListingForm mode="create" />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route
-            path="*"
-            element={
-              <section className="section page">
-                <EmptyState title="Page not found" description="That page does not exist.">
-                  <Link to="/" className="btn secondary small">
-                    Back home
-                  </Link>
-                </EmptyState>
-              </section>
-            }
-          />
-        </Routes>
-        <footer>
-          <Link className="brand" to="/">
-            <span className="logo">
-              <Leaf />
-            </span>
-            foodbridge
-          </Link>
-          <span>Annadanam · From hostel mess to a warm meal.</span>
-        </footer>
+        <ErrorBoundary>
+          <DocumentTitle />
+          <ScrollToTop />
+          <SocketNotifier />
+          <Navbar />
+          <main id="main-content">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/listings" element={<Listings />} />
+              <Route path="/listings/:id" element={<Detail />} />
+              <Route path="/map" element={<CampusMap />} />
+              <Route path="/predict" element={<Predict />} />
+              <Route path="/about" element={<About />} />
+              <Route
+                path="/privacy"
+                element={
+                  <LegalPage
+                    title="Privacy Policy"
+                    summary="FoodBridge collects only the information needed to coordinate safe campus food pickups."
+                    points={[
+                      [
+                        'Account & pickup data',
+                        'Organization name, email, phone, city, and pickup address are used solely to authenticate accounts and coordinate mess-to-NGO handoffs.',
+                      ],
+                      [
+                        'Private pickup codes & chat',
+                        'Pickup codes and Socket.io chat threads are strictly visible only to the participating hostel mess and claiming organization.',
+                      ],
+                      [
+                        'Uploaded mess CSV logs',
+                        'Fine-tuning CSV uploads are stored per mess in MongoDB to personalize surplus forecasting and can be reset at any time.',
+                      ],
+                    ]}
+                  />
+                }
+              />
+              <Route
+                path="/terms"
+                element={
+                  <LegalPage
+                    title="Terms of Use"
+                    summary="Guidelines for safe, dignified surplus food redistribution across participating campuses."
+                    points={[
+                      [
+                        'Food safety & freshness',
+                        'Messes agree to list only untouched, properly stored edible surplus with accurate allergen labels, veg/non-veg marks, and realistic expiry times.',
+                      ],
+                      [
+                        'Timely pickup & handoff',
+                        'Claiming NGOs and volunteers agree to arrive within the pickup window with clean vessels and verify handoff using the private 6-character code.',
+                      ],
+                      [
+                        'Responsible usage',
+                        'FoodBridge is a coordination platform; all partner organizations remain responsible for local food-safety compliance and good-faith participation.',
+                      ],
+                    ]}
+                  />
+                }
+              />
+              <Route
+                path="/listings/:id/edit"
+                element={
+                  <ProtectedRoute role="donor">
+                    <ListingForm mode="edit" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/donate"
+                element={
+                  <ProtectedRoute role="donor">
+                    <ListingForm mode="create" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route
+                path="*"
+                element={
+                  <section className="section page">
+                    <EmptyState title="Page not found" description="That page does not exist.">
+                      <Link to="/" className="btn secondary small">
+                        Back home
+                      </Link>
+                    </EmptyState>
+                  </section>
+                }
+              />
+            </Routes>
+          </main>
+          <Footer />
+        </ErrorBoundary>
       </ToastProvider>
     </AuthProvider>
   );

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import authRoutes from './auth.routes.js';
 import listingRoutes from './listing.routes.js';
 import statsRoutes from './stats.routes.js';
@@ -6,11 +7,19 @@ import mlRoutes from './ml.routes.js';
 
 const router = Router();
 
-router.get('/health', (_req, res) => res.json({ status: 'ok' }));
+router.get('/health', (_req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
+    uptimeSec: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
 router.use('/auth', authRoutes);
 router.use('/listings', listingRoutes);
 router.use('/stats', statsRoutes);
 router.use('/ml', mlRoutes);
 
 export default router;
-

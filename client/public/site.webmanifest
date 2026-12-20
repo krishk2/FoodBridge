@@ -1,0 +1,17 @@
+{
+  "name": "FoodBridge — College Mess Surplus Rescue",
+  "short_name": "FoodBridge",
+  "description": "Connect college hostel messes with local NGOs and shelters to rescue untouched surplus Indian meals.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fdf8f0",
+  "theme_color": "#c4531a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
