@@ -1,11 +1,23 @@
 export const categories = {
   cooked_meals: 'Cooked meals',
-  bakery: 'Bakery',
-  produce: 'Produce',
-  dairy: 'Dairy',
+  bakery: 'Bakery / Bread',
+  produce: 'Fruits & Veg',
+  dairy: 'Curd & Dairy',
   packaged: 'Packaged',
-  beverages: 'Beverages',
+  beverages: 'Chai & Drinks',
 };
+
+export const foodTypes = [
+  { value: 'veg', label: 'Pure Veg' },
+  { value: 'non_veg', label: 'Non-Veg' },
+];
+
+export const mealSlots = [
+  { value: 'breakfast', label: 'Breakfast' },
+  { value: 'lunch', label: 'Lunch' },
+  { value: 'snacks', label: 'Snacks' },
+  { value: 'dinner', label: 'Dinner' },
+];
 
 export const tags = [
   'vegetarian',
@@ -16,10 +28,10 @@ export const tags = [
   'dairy_free',
 ];
 
-export const units = ['meals', 'kg', 'boxes', 'loaves', 'packs', 'liters'];
+export const units = ['kg', 'meals', 'boxes', 'packs', 'liters', 'loaves'];
 
 export const sortOptions = [
-  { value: 'expiry', label: 'Expiring soonest' },
+  { value: 'expiry', label: 'Collect soonest' },
   { value: 'newest', label: 'Newest first' },
   { value: 'meals', label: 'Most meals' },
 ];
@@ -30,5 +42,15 @@ export const statusTabs = [
   { value: 'claimed', label: 'Claimed' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
+];
+
+export const weekDays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
 

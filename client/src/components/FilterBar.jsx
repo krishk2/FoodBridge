@@ -1,13 +1,13 @@
 import React from 'react';
-import { categories, tags, sortOptions } from '../utils/constants.js';
-import { formatTag } from '../utils/format.js';
+import { categories, foodTypes, mealSlots, sortOptions } from '../utils/constants.js';
 
 export default function FilterBar({ filters, onChange, onReset }) {
   const hasFilters = Boolean(
     filters.search ||
       filters.city ||
       filters.category ||
-      filters.dietary ||
+      filters.foodType ||
+      filters.mealSlot ||
       filters.expiringSoon ||
       (filters.sort && filters.sort !== 'expiry'),
   );
@@ -17,7 +17,7 @@ export default function FilterBar({ filters, onChange, onReset }) {
       <input
         className="search"
         type="search"
-        placeholder="Search title or description..."
+        placeholder="Search dal, rice, idli, mess..."
         value={filters.search}
         onChange={(e) => onChange({ search: e.target.value })}
       />
@@ -29,6 +29,30 @@ export default function FilterBar({ filters, onChange, onReset }) {
         onChange={(e) => onChange({ city: e.target.value })}
       />
       <select
+        aria-label="Filter by food type"
+        value={filters.foodType || ''}
+        onChange={(e) => onChange({ foodType: e.target.value })}
+      >
+        <option value="">Veg & Non-Veg</option>
+        {foodTypes.map((ft) => (
+          <option key={ft.value} value={ft.value}>
+            {ft.label}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Filter by meal slot"
+        value={filters.mealSlot || ''}
+        onChange={(e) => onChange({ mealSlot: e.target.value })}
+      >
+        <option value="">All meals</option>
+        {mealSlots.map((slot) => (
+          <option key={slot.value} value={slot.value}>
+            {slot.label}
+          </option>
+        ))}
+      </select>
+      <select
         aria-label="Filter by category"
         value={filters.category}
         onChange={(e) => onChange({ category: e.target.value })}
@@ -37,18 +61,6 @@ export default function FilterBar({ filters, onChange, onReset }) {
         {Object.entries(categories).map(([key, label]) => (
           <option key={key} value={key}>
             {label}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter by dietary tag"
-        value={filters.dietary}
-        onChange={(e) => onChange({ dietary: e.target.value })}
-      >
-        <option value="">Any diet</option>
-        {tags.map((tag) => (
-          <option key={tag} value={tag}>
-            {formatTag(tag)}
           </option>
         ))}
       </select>
@@ -69,7 +81,7 @@ export default function FilterBar({ filters, onChange, onReset }) {
           checked={Boolean(filters.expiringSoon)}
           onChange={(e) => onChange({ expiringSoon: e.target.checked })}
         />
-        Expiring soon
+        Urgent
       </label>
       {hasFilters && (
         <button type="button" className="textlink" onClick={onReset}>
@@ -79,4 +91,3 @@ export default function FilterBar({ filters, onChange, onReset }) {
     </div>
   );
 }
-

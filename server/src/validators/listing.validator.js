@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { CATEGORIES, DIETARY_TAGS, UNITS } from '../constants/domain.js';
+import { CATEGORIES, DIETARY_TAGS, FOOD_TYPES, MEAL_SLOTS, UNITS } from '../constants/domain.js';
 
 const baseListingSchema = z.object({
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().min(5).max(1000),
   category: z.enum(CATEGORIES),
+  foodType: z.enum(FOOD_TYPES).default('veg'),
+  mealSlot: z.enum(MEAL_SLOTS).default('lunch'),
   dietaryTags: z.array(z.enum(DIETARY_TAGS)).default([]),
   quantity: z.coerce.number().positive(),
   unit: z.enum(UNITS).or(z.string().trim().min(1).max(30)),
@@ -43,5 +45,9 @@ export const completeListingSchema = z.object({
     .min(4)
     .max(12)
     .transform((v) => v.toUpperCase()),
+});
+
+export const messageSchema = z.object({
+  text: z.string().trim().min(1).max(500),
 });
 

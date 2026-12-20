@@ -12,14 +12,15 @@ import EmptyState from './components/EmptyState.jsx';
 import SkeletonCard from './components/SkeletonCard.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
-import { categories, tags, units, statusTabs } from './utils/constants.js';
+import { categories, foodTypes, mealSlots, tags, units, statusTabs, weekDays } from './utils/constants.js';
 import { formatCategory, formatDate, formatTag, toLocalDateTimeInput } from './utils/format.js';
 
 const DEFAULT_FILTERS = {
   search: '',
   city: '',
+  foodType: '',
+  mealSlot: '',
   category: '',
-  dietary: '',
   sort: 'expiry',
   expiringSoon: false,
 };
@@ -30,62 +31,71 @@ function Nav() {
   const close = () => setOpen(false);
 
   return (
-    <header>
-      <Link className="brand" to="/" onClick={close}>
-        <span className="logo">
-          <Leaf />
-        </span>
-        foodbridge
-      </Link>
-      <button
-        type="button"
-        className="nav-toggle"
-        aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        {open ? <X size={18} /> : <Menu size={18} />}
-      </button>
-      <nav className={open ? 'open' : ''}>
-        <Link to="/listings" onClick={close}>
-          Find food
+    <>
+      <div className="saffron-strip" />
+      <header>
+        <Link className="brand" to="/" onClick={close}>
+          <span className="logo">
+            <Leaf />
+          </span>
+          foodbridge
         </Link>
-        {user?.role === 'donor' && (
-          <Link to="/donate" onClick={close}>
-            Donate
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          {open ? <X size={18} /> : <Menu size={18} />}
+        </button>
+        <nav className={open ? 'open' : ''}>
+          <Link to="/listings" onClick={close}>
+            Mess Board
           </Link>
-        )}
-        {user && (
-          <Link to="/dashboard" onClick={close}>
-            Dashboard
+          <Link to="/predict" onClick={close}>
+            Estimator
           </Link>
-        )}
-        {user ? (
-          <>
-            <span className="nav-user">{user.orgName}</span>
-            <button
-              type="button"
-              className="linkbtn"
-              onClick={() => {
-                logout();
-                close();
-              }}
-            >
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <Link to="/login" onClick={close}>
-              Sign in
+          <Link to="/about" onClick={close}>
+            About & FAQ
+          </Link>
+          {user?.role === 'donor' && (
+            <Link to="/donate" onClick={close}>
+              Share Food
             </Link>
-            <Link className="btn small" to="/register" onClick={close}>
-              Join FoodBridge
+          )}
+          {user && (
+            <Link to="/dashboard" onClick={close}>
+              Dashboard
             </Link>
-          </>
-        )}
-      </nav>
-    </header>
+          )}
+          {user ? (
+            <>
+              <span className="nav-user">{user.orgName}</span>
+              <button
+                type="button"
+                className="linkbtn"
+                onClick={() => {
+                  logout();
+                  close();
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" onClick={close}>
+                Sign in
+              </Link>
+              <Link className="btn small" to="/register" onClick={close}>
+                Join Campus
+              </Link>
+            </>
+          )}
+        </nav>
+      </header>
+    </>
   );
 }
 
@@ -106,29 +116,29 @@ function Home() {
     <>
       <section className="hero">
         <div className="eyebrow">
-          <Leaf size={16} /> GOOD FOOD. GOOD NEIGHBOURS.
+          <Leaf size={16} /> ANNADANAM · COLLEGE MESS TO COMMUNITY
         </div>
         <h1>
-          Every meal has
+          Leftover at the mess.
           <br />
-          <em>a place to go.</em>
+          <em>A meal tonight.</em>
         </h1>
         <p>
-          Connecting local food businesses with the community organizations who can put surplus food
-          to good use.
+          Helping college hostel messes share untouched surplus food with nearby NGOs, shelters,
+          and volunteers before it goes to waste.
         </p>
         <div className="actions">
           <Link className="btn" to="/listings">
-            Explore available food <ArrowRight size={17} />
+            View mess surplus <ArrowRight size={17} />
           </Link>
-          <Link className="textlink" to="/register">
-            Become a partner
+          <Link className="textlink" to="/predict">
+            Estimate mess leftovers
           </Link>
         </div>
         <div className="hero-art">
-          <span>Share what you have.</span>
-          <span>Find what you need.</span>
-          <span>Feed your community.</span>
+          <span>Hostel messes share</span>
+          <span>NGOs claim & pick up</span>
+          <span>Zero campus waste</span>
         </div>
       </section>
 
@@ -177,8 +187,9 @@ function Listings() {
     const params = new URLSearchParams({ page: String(page), limit: '9', sort: filters.sort });
     if (filters.search.trim()) params.set('search', filters.search.trim());
     if (filters.city.trim()) params.set('city', filters.city.trim());
+    if (filters.foodType) params.set('foodType', filters.foodType);
+    if (filters.mealSlot) params.set('mealSlot', filters.mealSlot);
     if (filters.category) params.set('category', filters.category);
-    if (filters.dietary) params.set('dietary', filters.dietary);
     if (filters.expiringSoon) params.set('expiringSoon', 'true');
 
     setLoading(true);
@@ -489,6 +500,10 @@ function Detail() {
         </div>
       )}
 
+      {(isOwner || isClaimer) && (listing.status === 'claimed' || listing.status === 'completed') && (
+        <PickupChat listingId={id} userId={userId} />
+      )}
+
       <ConfirmModal
         open={confirmAction === 'release'}
         title="Release this claim?"
@@ -670,8 +685,8 @@ function Register() {
       <label>
         I am a
         <select name="role" defaultValue="recipient">
-          <option value="recipient">Recipient organization</option>
-          <option value="donor">Food donor</option>
+          <option value="recipient">NGO / Shelter / Volunteer</option>
+          <option value="donor">College / Hostel Mess</option>
         </select>
       </label>
       <label>
@@ -727,6 +742,8 @@ function ListingForm({ mode = 'create' }) {
       title: raw.title,
       description: raw.description,
       category: raw.category,
+      foodType: raw.foodType,
+      mealSlot: raw.mealSlot,
       dietaryTags: selectedTags,
       quantity: Number(raw.quantity),
       unit: raw.unit,
@@ -791,6 +808,28 @@ function ListingForm({ mode = 'create' }) {
           minLength={5}
         />
       </label>
+      <div className="row">
+        <label>
+          Food type
+          <select name="foodType" defaultValue={initial?.foodType || 'veg'}>
+            {foodTypes.map((ft) => (
+              <option key={ft.value} value={ft.value}>
+                {ft.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Meal slot
+          <select name="mealSlot" defaultValue={initial?.mealSlot || 'lunch'}>
+            {mealSlots.map((slot) => (
+              <option key={slot.value} value={slot.value}>
+                {slot.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <label>
         Category
         <select name="category" defaultValue={initial?.category || 'cooked_meals'}>
@@ -1010,6 +1049,189 @@ function Dashboard() {
   );
 }
 
+function PickupChat({ listingId, userId }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    get(`/listings/${listingId}/messages`)
+      .then((res) => setMessages(res.messages || []))
+      .catch(() => {});
+  }, [listingId]);
+
+  async function send(e) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setSending(true);
+    try {
+      const res = await post(`/listings/${listingId}/messages`, { text: text.trim() });
+      setMessages((prev) => [...prev, res.message]);
+      setText('');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="card info">
+      <strong>Pickup coordination chat</strong>
+      <div className="chat-list">
+        {messages.length ? (
+          messages.map((m) => (
+            <div
+              key={m._id}
+              className={`chat-msg ${String(m.sender?._id) === userId ? 'mine' : ''}`}
+            >
+              <small>{m.sender?.orgName || 'Partner'}</small>
+              {m.text}
+            </div>
+          ))
+        ) : (
+          <p className="sub">No messages yet. Say namaste and confirm pickup time.</p>
+        )}
+      </div>
+      <form className="chat-form" onSubmit={send}>
+        <input
+          type="text"
+          placeholder="Write a pickup note..."
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={500}
+        />
+        <button className="btn small" disabled={sending}>
+          Send
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Predict() {
+  const [students, setStudents] = useState(500);
+  const [day, setDay] = useState('Saturday');
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ students: String(students), day });
+    get(`/stats/predict?${params.toString()}`)
+      .then(setResult)
+      .catch(() => setResult(null));
+  }, [students, day]);
+
+  return (
+    <section className="section page detail">
+      <div className="eyebrow">MESS PLANNING TOOL</div>
+      <h1>Mess Surplus Estimator</h1>
+      <p className="sub">
+        Quick estimate of daily leftovers for common Indian hostel mess dishes based on expected
+        student count and day of the week (weekends usually have higher surplus).
+      </p>
+
+      <div className="predict-controls">
+        <label>
+          Expected students
+          <input
+            type="number"
+            min="50"
+            max="5000"
+            step="10"
+            value={students}
+            onChange={(e) => setStudents(Number(e.target.value) || 50)}
+          />
+        </label>
+        <label>
+          Day of week
+          <select value={day} onChange={(e) => setDay(e.target.value)}>
+            {weekDays.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {result && (
+        <>
+          <ImpactStats
+            compact
+            items={[
+              ['Students', result.students],
+              ['Day', result.day],
+              ['Est. leftover', `${result.totalLeftoverKg} kg`],
+              ['Meals saveable', result.estimatedMeals],
+            ]}
+          />
+          <div className="card">
+            <table className="predict-table">
+              <thead>
+                <tr>
+                  <th>Dish</th>
+                  <th>Suggested cook (kg)</th>
+                  <th>Est. leftover (kg)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.items.map((item) => (
+                  <tr key={item.key}>
+                    <td>{item.label}</td>
+                    <td>{item.cookedKg} kg</td>
+                    <td>
+                      <b>{item.leftoverKg} kg</b>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function About() {
+  const faqs = [
+    [
+      'Who can post surplus food?',
+      'Any registered college or hostel mess (boys mess, girls mess, canteen, or dining hall) can post untouched cooked food left after breakfast, lunch, snacks, or dinner.',
+    ],
+    [
+      'Who collects the food?',
+      'Verified NGOs, shelters, old-age homes, and student volunteer chapters claim listings and bring clean vessels during the pickup window.',
+    ],
+    [
+      'How does pickup verification work?',
+      'When an NGO claims a listing, a private 6-character pickup code is generated and a coordination chat opens. The mess enters that code at handoff to mark the rescue completed.',
+    ],
+    [
+      'How does the Mess Surplus Estimator help?',
+      'Based on student headcount and day of the week, messes can see expected leftovers for staple dishes like pappu, rasam, sambar, rice, and chapati to cook smarter and cut waste.',
+    ],
+  ];
+
+  return (
+    <section className="section page detail">
+      <div className="eyebrow">ABOUT FOODBRIDGE</div>
+      <h1>Annadanam made simple on campus.</h1>
+      <p className="sub">
+        Every day after hostel meal hours, perfectly edible dal, rice, sambar, chapatis, and tiffins
+        go unserved. FoodBridge gives college messes a fast, respectful way to route untouched food
+        to people nearby.
+      </p>
+      <div className="faq-list">
+        {faqs.map(([q, a]) => (
+          <div className="card" key={q}>
+            <h3>{q}</h3>
+            <p>{a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -1019,6 +1241,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/listings" element={<Listings />} />
           <Route path="/listings/:id" element={<Detail />} />
+          <Route path="/predict" element={<Predict />} />
+          <Route path="/about" element={<About />} />
           <Route
             path="/listings/:id/edit"
             element={
@@ -1065,7 +1289,7 @@ export default function App() {
             </span>
             foodbridge
           </Link>
-          <span>Good food belongs in good hands.</span>
+          <span>Annadanam · From hostel mess to a warm meal.</span>
         </footer>
       </ToastProvider>
     </AuthProvider>

@@ -6,6 +6,7 @@ import {
   listingSchema,
   updateListingSchema,
   completeListingSchema,
+  messageSchema,
 } from '../validators/listing.validator.js';
 import * as c from '../controllers/listing.controller.js';
 
@@ -20,6 +21,8 @@ router.post('/:id/claim', protect, requireRole('recipient'), asyncHandler(c.clai
 router.post('/:id/cancel-claim', protect, requireRole('recipient'), asyncHandler(c.cancelClaim));
 router.post('/:id/complete', protect, requireRole('donor'), validate(completeListingSchema), asyncHandler(c.complete));
 router.post('/:id/cancel', protect, requireRole('donor'), asyncHandler(c.cancel));
+router.get('/:id/messages', protect, asyncHandler(c.getMessages));
+router.post('/:id/messages', protect, validate(messageSchema), asyncHandler(c.sendMessage));
 
 export default router;
 

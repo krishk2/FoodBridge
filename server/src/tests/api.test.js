@@ -267,4 +267,36 @@ describe('FoodBridge API', () => {
     expect(res.body.estimatedMealsSaved).toBe(12);
     expect(res.body.co2ePreventedKg).toBe(15);
   });
+
+  it('estimates mess surplus and protects pickup chat', async () => {
+    const pred = await request(app).get('/api/stats/predict?students=600&day=Sunday');
+    expect(pred.status).toBe(200);
+    expect(pred.body.totalLeftoverKg).toBeGreaterThan(0);
+    expect(pred.body.items.length).toBeGreaterThanOrEqual(4);
+
+    const created = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${dt}`)
+      .send(body({ foodType: 'veg', mealSlot: 'dinner' }));
+    const id = created.body.listing._id;
+
+    await request(app).post(`/api/listings/${id}/claim`).set('Authorization', `Bearer ${rt}`);
+
+    const blocked = await request(app)
+      .get(`/api/listings/${id}/messages`)
+      .set('Authorization', `Bearer ${ot}`);
+    expect(blocked.status).toBe(403);
+
+    const sent = await request(app)
+      .post(`/api/listings/${id}/messages`)
+      .set('Authorization', `Bearer ${rt}`)
+      .send({ text: 'Namaste, arriving in 15 mins' });
+    expect(sent.status).toBe(201);
+
+    const list = await request(app)
+      .get(`/api/listings/${id}/messages`)
+      .set('Authorization', `Bearer ${dt}`);
+    expect(list.status).toBe(200);
+    expect(list.body.messages).toHaveLength(1);
+  });
 });

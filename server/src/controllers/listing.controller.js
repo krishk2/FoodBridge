@@ -1,4 +1,5 @@
 import Listing from '../models/Listing.js';
+import Message from '../models/Message.js';
 import AppError from '../utils/AppError.js';
 import generatePickupCode from '../utils/pickupCode.js';
 import { LISTING_STATUSES } from '../constants/domain.js';
@@ -32,6 +33,8 @@ export async function list(req, res) {
   }
 
   if (q.category) filter.category = q.category;
+  if (q.foodType) filter.foodType = q.foodType;
+  if (q.mealSlot) filter.mealSlot = q.mealSlot;
   if (q.city) filter.city = new RegExp(escapeRegex(q.city.trim()), 'i');
   if (q.dietary) filter.dietaryTags = q.dietary;
 
@@ -203,5 +206,36 @@ export async function cancel(req, res) {
     throw new AppError('Listing not found or already closed', 404);
   }
   res.json({ listing: item });
+}
+
+async function assertParticipant(listingId, userId) {
+  const item = await Listing.findById(listingId).select('donor claimedBy status');
+  if (!item) throw new AppError('Listing not found', 404);
+  const viewer = String(userId);
+  const allowed = [idOf(item.donor), idOf(item.claimedBy)].filter(Boolean);
+  if (!allowed.includes(viewer)) {
+    throw new AppError('Only the mess and claiming organization can view pickup chat', 403);
+  }
+  return item;
+}
+
+export async function getMessages(req, res) {
+  await assertParticipant(req.params.id, req.user._id);
+  const messages = await Message.find({ listing: req.params.id })
+    .populate('sender', 'orgName role')
+    .sort({ createdAt: 1 })
+    .limit(100);
+  res.json({ messages });
+}
+
+export async function sendMessage(req, res) {
+  await assertParticipant(req.params.id, req.user._id);
+  const msg = await Message.create({
+    listing: req.params.id,
+    sender: req.user._id,
+    text: req.body.text,
+  });
+  await msg.populate('sender', 'orgName role');
+  res.status(201).json({ message: msg });
 }
 

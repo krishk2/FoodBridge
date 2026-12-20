@@ -7,24 +7,26 @@ import { formatCategory, formatTag, timeLeft } from '../utils/format.js';
 export default function ListingCard({ listing: l }) {
   const remaining = timeLeft(l.expiresAt);
   const isUrgent = remaining === 'Expired' || remaining.endsWith('m left') || remaining.endsWith('h left');
+  const isNonVeg = l.foodType === 'non_veg';
 
   return (
     <Link className="card listing-card" to={`/listings/${l._id}`}>
       <div className="card-top">
-        <span className="category">{formatCategory(l.category)}</span>
+        <div className="card-kind">
+          <span
+            className={`food-mark ${isNonVeg ? 'non-veg' : 'veg'}`}
+            title={isNonVeg ? 'Non-Veg' : 'Veg'}
+            aria-label={isNonVeg ? 'Non-Veg' : 'Veg'}
+          />
+          <span className="category">
+            {l.mealSlot ? formatTag(l.mealSlot) : formatCategory(l.category)}
+          </span>
+        </div>
         <StatusBadge status={l.status} />
       </div>
       <h3>{l.title}</h3>
       <p>{l.description}</p>
-      {Boolean(l.dietaryTags?.length) && (
-        <div className="tags">
-          {l.dietaryTags.slice(0, 3).map((tag) => (
-            <span className="tag" key={tag}>
-              {formatTag(tag)}
-            </span>
-          ))}
-        </div>
-      )}
+      {l.donor?.orgName && <div className="mess-label">{l.donor.orgName}</div>}
       <div className="meta">
         <span>
           <MapPin size={14} />
@@ -42,4 +44,3 @@ export default function ListingCard({ listing: l }) {
     </Link>
   );
 }
-

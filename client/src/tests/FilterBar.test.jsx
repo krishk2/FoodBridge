@@ -11,10 +11,11 @@ describe('FilterBar', () => {
     render(
       <FilterBar
         filters={{
-          search: 'bread',
+          search: 'dal',
           city: '',
+          foodType: 'veg',
+          mealSlot: 'lunch',
           category: '',
-          dietary: '',
           sort: 'expiry',
           expiringSoon: false,
         }}
