@@ -54,3 +54,12 @@ export const weekDays = [
   'Sunday',
 ];
 
+export const mealImagePresets = [
+  { label: 'Pappu & Rice', url: '/images/pappu-rice.jpg' },
+  { label: 'Idli & Chutney', url: '/images/idli-chutney.jpg' },
+  { label: 'Chapati & Paneer', url: '/images/chapati-paneer.jpg' },
+  { label: 'Biryani / Pulao', url: '/images/biryani.jpg' },
+  { label: 'Poha / Snacks', url: '/images/poha.jpg' },
+  { label: 'Mess Thali', url: '/images/hero-mess.jpg' },
+];
+

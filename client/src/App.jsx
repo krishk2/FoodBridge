@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Routes, Route, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Leaf, Menu, Plus, X } from 'lucide-react';
+import { io } from 'socket.io-client';
 import { get, post, patch } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider, useToast } from './context/ToastContext.jsx';
@@ -12,8 +13,41 @@ import EmptyState from './components/EmptyState.jsx';
 import SkeletonCard from './components/SkeletonCard.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import StatusBadge from './components/StatusBadge.jsx';
-import { categories, foodTypes, mealSlots, tags, units, statusTabs, weekDays } from './utils/constants.js';
+import GoogleSignInButton from './components/GoogleSignInButton.jsx';
+import {
+  categories,
+  foodTypes,
+  mealSlots,
+  tags,
+  units,
+  statusTabs,
+  weekDays,
+  mealImagePresets,
+} from './utils/constants.js';
 import { formatCategory, formatDate, formatTag, toLocalDateTimeInput } from './utils/format.js';
+
+function createAuthedSocket() {
+  const token = localStorage.getItem('foodbridge_token');
+  if (!token) return null;
+  return io({ auth: { token }, transports: ['websocket', 'polling'] });
+}
+
+function SocketNotifier() {
+  const { user } = useAuth();
+  const toast = useToast();
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const socket = createAuthedSocket();
+    if (!socket) return undefined;
+    socket.on('chat:notification', ({ senderName, text }) => {
+      toast(`${senderName}: ${text}`);
+    });
+    return () => socket.disconnect();
+  }, [user?._id, user?.id, toast]);
+
+  return null;
+}
 
 const DEFAULT_FILTERS = {
   search: '',
@@ -114,44 +148,90 @@ function Home() {
 
   return (
     <>
-      <section className="hero">
-        <div className="eyebrow">
-          <Leaf size={16} /> ANNADANAM · COLLEGE MESS TO COMMUNITY
+      <section className="hero-split">
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <Leaf size={16} /> ANNADANAM · COLLEGE MESS TO COMMUNITY
+          </div>
+          <h1>
+            Leftover at the mess.
+            <br />
+            <em>A meal tonight.</em>
+          </h1>
+          <p>
+            Helping Indian college hostel messes share untouched dal, rice, rotis, and tiffins with
+            nearby NGOs, shelters, and volunteers — with live pickup chat and verified handoff.
+          </p>
+          <div className="actions">
+            <Link className="btn" to="/listings">
+              Explore mess meals <ArrowRight size={17} />
+            </Link>
+            <Link className="btn secondary" to="/predict">
+              Estimate leftovers
+            </Link>
+          </div>
+          <div className="hero-art">
+            <span>Veg & Non-Veg marks</span>
+            <span>Live NGO chat</span>
+            <span>6-char pickup code</span>
+          </div>
         </div>
-        <h1>
-          Leftover at the mess.
-          <br />
-          <em>A meal tonight.</em>
-        </h1>
-        <p>
-          Helping college hostel messes share untouched surplus food with nearby NGOs, shelters,
-          and volunteers before it goes to waste.
-        </p>
-        <div className="actions">
-          <Link className="btn" to="/listings">
-            View mess surplus <ArrowRight size={17} />
-          </Link>
-          <Link className="textlink" to="/predict">
-            Estimate mess leftovers
-          </Link>
-        </div>
-        <div className="hero-art">
-          <span>Hostel messes share</span>
-          <span>NGOs claim & pick up</span>
-          <span>Zero campus waste</span>
+        <div className="hero-photo-wrap">
+          <img
+            className="hero-photo"
+            src="/images/hero-mess.jpg"
+            alt="Fresh Indian hostel mess meal trays with dal, rice, chapati, and sambar"
+          />
+          <div className="hero-float">
+            <div>
+              <b>{stats.estimatedMealsSaved || 0}+</b>
+              <span>Meals rescued across campus</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <ImpactStats stats={stats} />
 
       <section className="section">
+        <div className="eyebrow">HOW IT WORKS</div>
+        <h2>From hostel counter to community table</h2>
+        <div className="steps-grid">
+          <div className="step-card">
+            <span className="step-num">1</span>
+            <h3>Mess posts untouched surplus</h3>
+            <p>
+              After breakfast, lunch, snacks, or dinner, the mess lists quantity, meal photo, veg
+              or non-veg mark, and pickup window in under a minute.
+            </p>
+          </div>
+          <div className="step-card">
+            <span className="step-num">2</span>
+            <h3>NGO claims & chats live</h3>
+            <p>
+              Verified NGOs claim food atomically and coordinate arrival times directly through
+              real-time Socket.io pickup messaging.
+            </p>
+          </div>
+          <div className="step-card">
+            <span className="step-num">3</span>
+            <h3>Pickup code verifies handoff</h3>
+            <p>
+              Each claim generates a private 6-character code. The mess confirms it at the back gate
+              and updates campus impact totals instantly.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
         <div className="section-title">
           <div>
             <div className="eyebrow">FRESHLY SHARED</div>
-            <h2>On the table today</h2>
+            <h2>On the mess board today</h2>
           </div>
           <Link className="textlink" to="/listings">
-            See all listings <ArrowRight size={16} />
+            See all meals <ArrowRight size={16} />
           </Link>
         </div>
         {loading ? (
@@ -169,9 +249,23 @@ function Home() {
         ) : (
           <EmptyState
             title="No listings posted yet"
-            description="Check back soon or join as a food donor to share surplus meals."
+            description="Check back soon or join as a hostel mess to share untouched meals."
           />
         )}
+      </section>
+
+      <section className="cta-banner">
+        <div>
+          <div className="eyebrow">SMART MESS PLANNING</div>
+          <h2>Prevent waste before it happens.</h2>
+          <p>
+            Use our Mess Surplus Estimator to check expected leftovers for pappu, rasam, sambar,
+            rice, and chapati based on hostel headcount and day of the week.
+          </p>
+        </div>
+        <Link className="btn" to="/predict">
+          Open Estimator <ArrowRight size={16} />
+        </Link>
       </section>
     </>
   );
@@ -354,6 +448,11 @@ function Detail() {
 
       <h1>{listing.title}</h1>
       <p className="sub">{listing.description}</p>
+      <img
+        className="detail-photo"
+        src={listing.imageUrl || '/images/hero-mess.jpg'}
+        alt={listing.title}
+      />
 
       {(listing.dietaryTags?.length > 0 || listing.allergens?.length > 0) && (
         <div className="tags">
@@ -617,7 +716,7 @@ function Login() {
             setPassword('FoodBridge123!');
           }}
         >
-          Fill donor demo
+          Fill mess demo
         </button>
         <button
           type="button"
@@ -626,9 +725,17 @@ function Login() {
             setPassword('FoodBridge123!');
           }}
         >
-          Fill recipient demo
+          Fill NGO demo
         </button>
       </div>
+      <GoogleSignInButton
+        role="recipient"
+        onSuccess={(data) => {
+          login(data);
+          navigate('/dashboard');
+        }}
+        onError={setError}
+      />
     </Form>
   );
 }
@@ -636,6 +743,7 @@ function Login() {
 function Register() {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const [role, setRole] = useState('recipient');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -684,7 +792,7 @@ function Register() {
       </label>
       <label>
         I am a
-        <select name="role" defaultValue="recipient">
+        <select name="role" value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="recipient">NGO / Shelter / Volunteer</option>
           <option value="donor">College / Hostel Mess</option>
         </select>
@@ -701,6 +809,14 @@ function Register() {
         Phone
         <input name="phone" required minLength={5} />
       </label>
+      <GoogleSignInButton
+        role={role}
+        onSuccess={(data) => {
+          login(data);
+          navigate('/dashboard');
+        }}
+        onError={setError}
+      />
     </Form>
   );
 }
@@ -711,6 +827,7 @@ function ListingForm({ mode = 'create' }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [selectedTags, setSelectedTags] = useState([]);
+  const [imageUrl, setImageUrl] = useState('/images/pappu-rice.jpg');
   const [initial, setInitial] = useState(null);
   const [loading, setLoading] = useState(mode === 'edit');
   const [error, setError] = useState('');
@@ -722,6 +839,7 @@ function ListingForm({ mode = 'create' }) {
       .then((res) => {
         setInitial(res.listing);
         setSelectedTags(res.listing.dietaryTags || []);
+        if (res.listing.imageUrl) setImageUrl(res.listing.imageUrl);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -759,6 +877,7 @@ function ListingForm({ mode = 'create' }) {
             .map((a) => a.trim())
             .filter(Boolean)
         : [],
+      imageUrl: imageUrl.trim() || '/images/hero-mess.jpg',
       notes: raw.notes || undefined,
     };
 
@@ -937,6 +1056,28 @@ function ListingForm({ mode = 'create' }) {
         />
       </label>
       <label>
+        Meal photo URL (or pick below)
+        <input
+          type="text"
+          value={imageUrl}
+          onChange={(e) => setImageUrl(e.target.value)}
+          placeholder="/images/pappu-rice.jpg or https://..."
+        />
+      </label>
+      <div className="photo-picker">
+        {mealImagePresets.map((preset) => (
+          <button
+            type="button"
+            key={preset.url}
+            className={`photo-option ${imageUrl === preset.url ? 'selected' : ''}`}
+            onClick={() => setImageUrl(preset.url)}
+          >
+            <img src={preset.url} alt={preset.label} />
+            <span>{preset.label}</span>
+          </button>
+        ))}
+      </div>
+      <label>
         Pickup notes (optional)
         <textarea
           name="notes"
@@ -1053,20 +1194,57 @@ function PickupChat({ listingId, userId }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const socketRef = useRef(null);
+  const endRef = useRef(null);
 
   useEffect(() => {
     get(`/listings/${listingId}/messages`)
       .then((res) => setMessages(res.messages || []))
       .catch(() => {});
+
+    const socket = createAuthedSocket();
+    if (!socket) return undefined;
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setConnected(true);
+      socket.emit('chat:join', listingId);
+    });
+    socket.on('disconnect', () => setConnected(false));
+    socket.on('chat:message', (msg) => {
+      setMessages((prev) => (prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]));
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
   }, [listingId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages.length]);
 
   async function send(e) {
     e.preventDefault();
-    if (!text.trim()) return;
+    const clean = text.trim();
+    if (!clean) return;
     setSending(true);
     try {
-      const res = await post(`/listings/${listingId}/messages`, { text: text.trim() });
-      setMessages((prev) => [...prev, res.message]);
+      if (socketRef.current?.connected) {
+        await new Promise((resolve, reject) => {
+          socketRef.current.emit('chat:send', { listingId, text: clean }, (ack) => {
+            if (ack?.ok) resolve(ack.message);
+            else reject(new Error(ack?.error || 'Send failed'));
+          });
+        });
+      } else {
+        const res = await post(`/listings/${listingId}/messages`, { text: clean });
+        setMessages((prev) =>
+          prev.some((m) => m._id === res.message._id) ? prev : [...prev, res.message],
+        );
+      }
       setText('');
     } finally {
       setSending(false);
@@ -1075,7 +1253,13 @@ function PickupChat({ listingId, userId }) {
 
   return (
     <div className="card info">
-      <strong>Pickup coordination chat</strong>
+      <div className="chat-head">
+        <strong>Live pickup chat</strong>
+        <span className="chat-status">
+          <span className={`chat-dot ${connected ? 'live' : ''}`} />
+          {connected ? 'Live' : 'Standard'}
+        </span>
+      </div>
       <div className="chat-list">
         {messages.length ? (
           messages.map((m) => (
@@ -1083,18 +1267,22 @@ function PickupChat({ listingId, userId }) {
               key={m._id}
               className={`chat-msg ${String(m.sender?._id) === userId ? 'mine' : ''}`}
             >
-              <small>{m.sender?.orgName || 'Partner'}</small>
+              <small>
+                {m.sender?.orgName || 'Partner'} ·{' '}
+                {m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+              </small>
               {m.text}
             </div>
           ))
         ) : (
           <p className="sub">No messages yet. Say namaste and confirm pickup time.</p>
         )}
+        <div ref={endRef} />
       </div>
       <form className="chat-form" onSubmit={send}>
         <input
           type="text"
-          placeholder="Write a pickup note..."
+          placeholder="Message the mess / NGO in real time..."
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={500}
@@ -1236,6 +1424,7 @@ export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+        <SocketNotifier />
         <Nav />
         <Routes>
           <Route path="/" element={<Home />} />
