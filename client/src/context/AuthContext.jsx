@@ -1,44 +1,42 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { get } from '../api/client.js';
+import { get, post } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('foodbridge_token')));
+  const [loading, setLoading] = useState(true);
+
+  const refreshUser = async () => {
+    try {
+      const data = await get('/auth/me');
+      setUser(data.user);
+      return data.user;
+    } catch {
+      setUser(null);
+      return null;
+    }
+  };
 
   useEffect(() => {
-    const token = localStorage.getItem('foodbridge_token');
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    get('/auth/me')
-      .then((d) => setUser(d.user))
-      .catch(() => {
-        localStorage.removeItem('foodbridge_token');
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
+    refreshUser().finally(() => setLoading(false));
   }, []);
 
   function login(data) {
-    localStorage.setItem('foodbridge_token', data.token);
     setUser(data.user);
     setLoading(false);
   }
 
-  function logout() {
-    localStorage.removeItem('foodbridge_token');
+  async function logout() {
+    await post('/auth/logout', {}).catch(() => {});
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
-

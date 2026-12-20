@@ -8,6 +8,7 @@ const schema = new mongoose.Schema(
     password: { type: String, minlength: 8, select: false },
     googleId: { type: String, unique: true, sparse: true, select: false },
     avatar: { type: String, default: '' },
+    emailVerified: { type: Boolean, default: false },
     role: { type: String, enum: ['donor', 'recipient'], required: true },
     city: { type: String, default: 'Hyderabad' },
     address: { type: String, default: 'Campus pickup gate' },

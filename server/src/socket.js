@@ -4,6 +4,7 @@ import User from './models/User.js';
 import Listing from './models/Listing.js';
 import Message from './models/Message.js';
 import { env } from './config/env.js';
+import { ACCESS_COOKIE, parseCookieHeader } from './utils/jwt.js';
 
 const idOf = (ref) => String(ref?._id ?? ref ?? '');
 
@@ -24,7 +25,8 @@ export function initSocket(httpServer) {
 
   io.use(async (socket, next) => {
     try {
-      const token = socket.handshake.auth?.token;
+      const cookies = parseCookieHeader(socket.handshake.headers?.cookie || '');
+      const token = socket.handshake.auth?.token || cookies[ACCESS_COOKIE];
       if (!token) return next(new Error('Authentication required'));
       const decoded = jwt.verify(token, env.jwtSecret);
       const user = await User.findById(decoded.id).select('orgName role');

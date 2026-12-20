@@ -20,3 +20,15 @@ export const googleAuthSchema = z.object({
   role: z.enum(['donor', 'recipient']).optional(),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(16),
+  password: z.string().min(8),
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(16),
+});

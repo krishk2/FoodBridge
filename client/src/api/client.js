@@ -1,1 +1,60 @@
-const token=()=>localStorage.getItem('foodbridge_token');export async function api(path,options={}){const response=await fetch(`/api${path}`,{...options,headers:{'Content-Type':'application/json',...(token()?{Authorization:`Bearer ${token()}`} : {}),...options.headers}});const data=await response.json().catch(()=>({message:'Unexpected server response'}));if(!response.ok)throw new Error(data.message||'Request failed');return data}export const get=(p)=>api(p);export const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body)});export const patch=(p,body)=>api(p,{method:'PATCH',body:JSON.stringify(body)});export const del=(p)=>api(p,{method:'DELETE'});
+let refreshPromise = null;
+
+async function tryRefreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+const SKIP_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/google', '/auth/logout'];
+
+export async function api(path, options = {}, allowRetry = true) {
+  const isFormData = options.body instanceof FormData;
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...options.headers,
+    },
+  });
+
+  if (
+    response.status === 401 &&
+    allowRetry &&
+    !SKIP_REFRESH_PATHS.some((prefix) => path.startsWith(prefix))
+  ) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return api(path, options, false);
+    }
+  }
+
+  const data = await response.json().catch(() => ({ message: 'Unexpected server response' }));
+  if (!response.ok) throw new Error(data.message || 'Request failed');
+  return data;
+}
+
+export const get = (p) => api(p);
+export const post = (p, body) => api(p, { method: 'POST', body: JSON.stringify(body) });
+export const patch = (p, body) => api(p, { method: 'PATCH', body: JSON.stringify(body) });
+export const del = (p, body) =>
+  api(p, {
+    method: 'DELETE',
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+export async function uploadImage(file) {
+  const form = new FormData();
+  form.append('image', file);
+  return api('/uploads', { method: 'POST', body: form });
+}
