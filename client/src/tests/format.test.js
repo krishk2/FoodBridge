@@ -1,0 +1,1 @@
+import {describe,it,expect} from 'vitest';import {formatCategory,timeLeft} from '../utils/format.js';describe('format helpers',()=>{it('formats category names',()=>expect(formatCategory('cooked_meals')).toBe('Cooked Meals'));it('reports expired listings',()=>expect(timeLeft('2000-01-01')).toBe('Expired'))});
