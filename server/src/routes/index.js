@@ -4,6 +4,8 @@ import authRoutes from './auth.routes.js';
 import listingRoutes from './listing.routes.js';
 import statsRoutes from './stats.routes.js';
 import mlRoutes from './ml.routes.js';
+import uploadRoutes from './upload.routes.js';
+import pushRoutes from './push.routes.js';
 
 const router = Router();
 
@@ -21,5 +23,7 @@ router.use('/auth', authRoutes);
 router.use('/listings', listingRoutes);
 router.use('/stats', statsRoutes);
 router.use('/ml', mlRoutes);
+router.use('/uploads', uploadRoutes);
+router.use('/push', pushRoutes);
 
 export default router;

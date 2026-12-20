@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Leaf, Plus } from 'lucide-react';
+import { Link, Routes, Route, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Leaf, Plus, Upload } from 'lucide-react';
 import { io } from 'socket.io-client';
-import { get, post, patch, del } from './api/client.js';
+import { get, post, patch, del, uploadImage } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider, useToast } from './context/ToastContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
+import PushAlertButton from './components/PushAlertButton.jsx';
 import ListingCard from './components/ListingCard.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import ImpactStats from './components/ImpactStats.jsx';
@@ -41,6 +42,9 @@ const PAGE_TITLES = {
   '/dashboard': 'Dashboard | FoodBridge',
   '/login': 'Sign in | FoodBridge',
   '/register': 'Join Campus | FoodBridge',
+  '/forgot-password': 'Forgot Password | FoodBridge',
+  '/reset-password': 'Reset Password | FoodBridge',
+  '/verify-email': 'Verify Email | FoodBridge',
   '/privacy': 'Privacy Policy | FoodBridge',
   '/terms': 'Terms of Use | FoodBridge',
 };
@@ -54,9 +58,7 @@ function DocumentTitle() {
 }
 
 function createAuthedSocket() {
-  const token = localStorage.getItem('foodbridge_token');
-  if (!token) return null;
-  return io({ auth: { token }, transports: ['websocket', 'polling'] });
+  return io({ withCredentials: true, transports: ['websocket', 'polling'] });
 }
 
 function SocketNotifier() {
@@ -669,6 +671,11 @@ function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
+      <div style={{ textAlign: 'right', marginTop: -8 }}>
+        <Link to="/forgot-password" className="textlink" style={{ fontSize: 12 }}>
+          Forgot password?
+        </Link>
+      </div>
       <div className="demo">
         <button
           type="button"
@@ -789,6 +796,7 @@ function ListingForm({ mode = 'create' }) {
   const toast = useToast();
   const [selectedTags, setSelectedTags] = useState([]);
   const [imageUrl, setImageUrl] = useState('/images/pappu-rice.jpg');
+  const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState(null);
   const [initial, setInitial] = useState(null);
   const [loading, setLoading] = useState(mode === 'edit');
@@ -1022,14 +1030,46 @@ function ListingForm({ mode = 'create' }) {
         />
       </label>
       <label>
-        Meal photo URL (or pick below)
-        <input
-          type="text"
-          value={imageUrl}
-          onChange={(e) => setImageUrl(e.target.value)}
-          placeholder="/images/pappu-rice.jpg or https://..."
-        />
+        Meal photo (upload or pick a preset below)
+        <div className="upload-row">
+          <label className="btn secondary small upload-btn">
+            <Upload size={15} /> {uploading ? 'Uploading…' : 'Upload photo'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              disabled={uploading}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploading(true);
+                setError('');
+                try {
+                  const res = await uploadImage(file);
+                  setImageUrl(res.url);
+                  toast(
+                    res.provider === 'cloudinary'
+                      ? 'Photo uploaded to Cloudinary!'
+                      : 'Photo uploaded!',
+                  );
+                } catch (err) {
+                  setError(err.message);
+                } finally {
+                  setUploading(false);
+                  e.target.value = '';
+                }
+              }}
+            />
+          </label>
+          <input
+            type="text"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            placeholder="/images/pappu-rice.jpg or https://..."
+          />
+        </div>
       </label>
+      {imageUrl && <img src={imageUrl} alt="Meal preview" className="upload-preview" />}
       <div className="photo-picker">
         {mealImagePresets.map((preset) => (
           <button
@@ -1058,10 +1098,12 @@ function ListingForm({ mode = 'create' }) {
 
 function Dashboard() {
   const { user } = useAuth();
+  const toast = useToast();
   const [status, setStatus] = useState('all');
   const [items, setItems] = useState([]);
   const [myStats, setMyStats] = useState({ count: 0, meals: 0, co2ePreventedKg: 0, activeCount: 0 });
   const [loading, setLoading] = useState(true);
+  const [resending, setResending] = useState(false);
 
   const visibleTabs =
     user?.role === 'donor'
@@ -1081,6 +1123,18 @@ function Dashboard() {
       .finally(() => setLoading(false));
   }, [status, user?._id]);
 
+  async function handleResend() {
+    setResending(true);
+    try {
+      const res = await post('/auth/resend-verification', {});
+      toast(res.message);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <section className="section page">
       <div className="eyebrow">YOUR COMMUNITY SPACE</div>
@@ -1090,6 +1144,23 @@ function Dashboard() {
           ? 'Manage the surplus listings you have shared and confirm pickups.'
           : 'Track food pickups your organization has claimed and completed.'}
       </p>
+
+      {user && !user.emailVerified && (
+        <div className="verify-banner">
+          <div>
+            <strong>Verify your email to post or claim meals</strong>
+            <p>Check your inbox (or server dev log if SMTP is not configured) for the link.</p>
+          </div>
+          <button
+            type="button"
+            className="btn small"
+            disabled={resending}
+            onClick={handleResend}
+          >
+            {resending ? 'Sending…' : 'Resend link'}
+          </button>
+        </div>
+      )}
 
       <ImpactStats
         compact
@@ -1101,11 +1172,14 @@ function Dashboard() {
         ]}
       />
 
-      {user?.role === 'donor' && (
-        <Link to="/donate" className="btn">
-          <Plus size={17} /> Share a listing
-        </Link>
-      )}
+      <div className="actions" style={{ marginTop: 0 }}>
+        {user?.role === 'donor' && (
+          <Link to="/donate" className="btn">
+            <Plus size={17} /> Share a listing
+          </Link>
+        )}
+        <PushAlertButton />
+      </div>
 
       <div className="tabs" role="tablist" aria-label="Filter your listings by status">
         {visibleTabs.map((tab) => (
@@ -1612,6 +1686,145 @@ function About() {
   );
 }
 
+function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const [done, setDone] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const res = await post('/auth/forgot-password', { email });
+      setDone(res.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Form
+      title="Forgot password"
+      submit={submit}
+      error={error}
+      busy={busy}
+      submitLabel="Send reset link"
+      footer={
+        <p className="form-foot">
+          <Link to="/login" className="textlink">
+            Back to sign in
+          </Link>
+        </p>
+      }
+    >
+      {done ? (
+        <p className="sub" style={{ color: '#1d5e3b', fontWeight: 600 }}>
+          {done}
+        </p>
+      ) : (
+        <label>
+          Account email
+          <input
+            type="email"
+            required
+            placeholder="mess@college.edu"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+      )}
+    </Form>
+  );
+}
+
+function ResetPassword() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const token = params.get('token') || '';
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const res = await post('/auth/reset-password', { token, password });
+      toast(res.message);
+      navigate('/login');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Form
+      title="Choose a new password"
+      submit={submit}
+      error={error || (!token ? 'Missing reset token from link.' : '')}
+      busy={busy || !token}
+      submitLabel="Update password"
+    >
+      <label>
+        New password (min 8 characters)
+        <input
+          type="password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+    </Form>
+  );
+}
+
+function VerifyEmail() {
+  const [params] = useSearchParams();
+  const { refreshUser } = useAuth();
+  const [state, setState] = useState({ status: 'loading', message: 'Verifying your email…' });
+  const token = params.get('token') || '';
+
+  useEffect(() => {
+    if (!token) {
+      setState({ status: 'error', message: 'Verification token is missing.' });
+      return;
+    }
+    post('/auth/verify-email', { token })
+      .then(async (res) => {
+        await refreshUser();
+        setState({ status: 'ok', message: res.message });
+      })
+      .catch((err) => setState({ status: 'error', message: err.message }));
+  }, [token]);
+
+  return (
+    <section className="section page detail">
+      <div className="empty">
+        <strong>
+          {state.status === 'ok'
+            ? 'Email verified!'
+            : state.status === 'error'
+              ? 'Verification failed'
+              : 'Verifying…'}
+        </strong>
+        <p>{state.message}</p>
+        <Link to="/dashboard" className="btn small">
+          Go to dashboard
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function LegalPage({ title, summary, points }) {
   return (
     <section className="section page detail">
@@ -1719,6 +1932,9 @@ export default function App() {
               />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
               <Route
                 path="*"
                 element={

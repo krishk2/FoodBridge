@@ -5,6 +5,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../app.js';
 import User from '../models/User.js';
 import Listing from '../models/Listing.js';
+import AuthToken from '../models/AuthToken.js';
+import { hashToken, randomOpaqueToken } from '../utils/jwt.js';
 
 let mongo;
 let app;
@@ -69,6 +71,8 @@ beforeEach(async () => {
   dt = donor.token;
   rt = recipient.token;
   ot = otherUser.token;
+
+  await User.updateMany({}, { emailVerified: true });
 });
 
 const body = (overrides = {}) => ({
@@ -391,5 +395,109 @@ describe('FoodBridge API', () => {
       .set('Authorization', `Bearer ${dt}`)
       .send({ students: 460, day: 'Tuesday', items: [{ dish: 'dal', cookedKg: 20 }] });
     expect(afterReset.body.modelMode).toBe('base');
+  });
+
+  it('enforces httpOnly cookie refresh rotation, email verification, and password reset', async () => {
+    const agent = request.agent(app);
+    const reg = await agent.post('/api/auth/register').send({
+      orgName: 'New Hostel Mess',
+      email: 'verify@test.com',
+      password: 'password123',
+      role: 'donor',
+      city: 'Hyderabad',
+      address: 'Block Z',
+      phone: '9848000000',
+    });
+    expect(reg.status).toBe(201);
+    const cookies = reg.headers['set-cookie'] || [];
+    expect(cookies.some((c) => c.startsWith('fb_access=') && /HttpOnly/i.test(c))).toBe(true);
+    expect(cookies.some((c) => c.startsWith('fb_refresh=') && /HttpOnly/i.test(c))).toBe(true);
+
+    // Cookie auth works without Authorization header
+    const me = await agent.get('/api/auth/me');
+    expect(me.status).toBe(200);
+    expect(me.body.user.emailVerified).toBe(false);
+
+    // Unverified mess cannot post listings yet
+    const blocked = await agent.post('/api/listings').send(body());
+    expect(blocked.status).toBe(403);
+
+    // Verify email using single-use hashed token
+    const rawVerify = randomOpaqueToken();
+    await AuthToken.create({
+      user: reg.body.user._id,
+      type: 'verify_email',
+      tokenHash: hashToken(rawVerify),
+      expiresAt: new Date(Date.now() + 3600000),
+    });
+    const verified = await agent.post('/api/auth/verify-email').send({ token: rawVerify });
+    expect(verified.status).toBe(200);
+    expect(verified.body.user.emailVerified).toBe(true);
+
+    // Now verified mess can post!
+    const created = await agent.post('/api/listings').send(body());
+    expect(created.status).toBe(201);
+
+    // Refresh token rotation succeeds and old cookie is invalidated
+    const oldRefresh = cookies.find((c) => c.startsWith('fb_refresh=')).split(';')[0];
+    const rotated = await request(app).post('/api/auth/refresh').set('Cookie', oldRefresh);
+    expect(rotated.status).toBe(200);
+    const replay = await request(app).post('/api/auth/refresh').set('Cookie', oldRefresh);
+    expect(replay.status).toBe(401);
+
+    // Forgot & reset password flow (single-use)
+    const forgot = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: 'verify@test.com' });
+    expect(forgot.status).toBe(200);
+
+    const rawReset = randomOpaqueToken();
+    await AuthToken.create({
+      user: reg.body.user._id,
+      type: 'reset_password',
+      tokenHash: hashToken(rawReset),
+      expiresAt: new Date(Date.now() + 3600000),
+    });
+    const reset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawReset, password: 'newPassword456' });
+    expect(reset.status).toBe(200);
+
+    const reuse = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawReset, password: 'anotherPassword789' });
+    expect(reuse.status).toBe(400);
+
+    const loginNew = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'verify@test.com', password: 'newPassword456' });
+    expect(loginNew.status).toBe(200);
+  });
+
+  it('handles multipart image uploads with MIME check and exposes push config', async () => {
+    const pushCfg = await request(app).get('/api/push/config');
+    expect(pushCfg.status).toBe(200);
+    expect(pushCfg.body).toHaveProperty('enabled');
+
+    const bad = await request(app)
+      .post('/api/uploads')
+      .set('Authorization', `Bearer ${dt}`)
+      .attach('image', Buffer.from('not an image'), {
+        filename: 'test.txt',
+        contentType: 'text/plain',
+      });
+    expect(bad.status).toBe(400);
+
+    // Minimal valid 1x1 PNG buffer
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const ok = await request(app)
+      .post('/api/uploads')
+      .set('Authorization', `Bearer ${dt}`)
+      .attach('image', png, { filename: 'meal.png', contentType: 'image/png' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.url).toMatch(/^(\/uploads\/|https:\/\/res\.cloudinary\.com\/)/);
   });
 });

@@ -1,8 +1,11 @@
 import Listing from '../models/Listing.js';
 import Message from '../models/Message.js';
+import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import generatePickupCode from '../utils/pickupCode.js';
 import { LISTING_STATUSES } from '../constants/domain.js';
+import { sendClaimEmail, sendClaimReleasedEmail, sendCompletedEmail } from '../utils/mailer.js';
+import { notifyAllUsersByPush, notifyUserByPush } from '../utils/push.js';
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const idOf = (ref) => String(ref?._id ?? ref ?? '');
@@ -97,6 +100,21 @@ export async function detail(req, res) {
 export async function create(req, res) {
   const listing = await Listing.create({ ...req.body, donor: req.user._id });
   await listing.populate('donor', 'orgName city');
+
+  // Notify subscribed NGOs via Web Push when surplus expires within 6 hours
+  const hoursLeft = (new Date(listing.expiresAt) - Date.now()) / 3600000;
+  if (hoursLeft > 0 && hoursLeft <= 6) {
+    const recipients = await User.find({ role: 'recipient' }).select('_id').lean();
+    notifyAllUsersByPush(
+      recipients.map((u) => u._id),
+      {
+        title: `Urgent surplus: ${listing.title}`,
+        body: `${listing.donor.orgName} shared ${listing.estimatedMeals} meals (${Math.ceil(hoursLeft)}h left).`,
+        url: `/listings/${listing._id}`,
+      },
+    ).catch(() => {});
+  }
+
   res.status(201).json({ listing });
 }
 
@@ -148,6 +166,22 @@ export async function claim(req, res) {
   if (!item) {
     throw new AppError('This listing is unavailable or expired', 409);
   }
+
+  // Fire-and-forget email + push alerts to the mess donor
+  User.findById(item.donor._id)
+    .select('orgName email')
+    .lean()
+    .then((donor) => {
+      if (!donor) return;
+      sendClaimEmail(donor, item, req.user);
+      notifyUserByPush(donor._id, {
+        title: `Meal claimed: ${item.title}`,
+        body: `${req.user.orgName} claimed ${item.estimatedMeals} meals. Code: ${item.pickupCode}`,
+        url: `/listings/${item._id}`,
+      });
+    })
+    .catch(() => {});
+
   res.json({ listing: item });
 }
 
@@ -161,6 +195,13 @@ export async function cancelClaim(req, res) {
   if (!item) {
     throw new AppError('Claim not found', 404);
   }
+
+  User.findById(item.donor._id)
+    .select('orgName email')
+    .lean()
+    .then((donor) => donor && sendClaimReleasedEmail(donor, item))
+    .catch(() => {});
+
   res.json({ listing: item });
 }
 
@@ -185,6 +226,12 @@ export async function complete(req, res) {
   await item.save();
   await item.populate('donor', 'orgName city address phone');
   await item.populate('claimedBy', 'orgName city');
+
+  User.find({ _id: { $in: [item.donor._id, item.claimedBy?._id].filter(Boolean) } })
+    .select('orgName email')
+    .lean()
+    .then((users) => users.forEach((u) => sendCompletedEmail(u, item)))
+    .catch(() => {});
 
   res.json({ listing: item });
 }
