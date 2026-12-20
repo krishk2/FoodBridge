@@ -1,0 +1,1 @@
+import React,{createContext,useContext,useState} from 'react';const C=createContext(()=>{});export function ToastProvider({children}){const [msg,set]=useState('');const toast=m=>{set(m);setTimeout(()=>set(''),2800)};return <C.Provider value={toast}>{children}{msg&&<div className="toast">{msg}</div>}</C.Provider>}export const useToast=()=>useContext(C);

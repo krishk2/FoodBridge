@@ -1,0 +1,1 @@
+export const categories={cooked_meals:'Cooked meals',bakery:'Bakery',produce:'Produce',dairy:'Dairy',packaged:'Packaged',beverages:'Beverages'};export const tags=['vegetarian','vegan','halal','gluten_free','nut_free','dairy_free'];
