@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import { MapPin, Clock, Utensils } from 'lucide-react';
 import StatusBadge from './StatusBadge.jsx';
 import { formatCategory, formatTag, timeLeft } from '../utils/format.js';
+import { resolveMediaUrl } from '../api/client.js';
 
 export default function ListingCard({ listing: l }) {
   const remaining = timeLeft(l.expiresAt);
   const isUrgent = remaining === 'Expired' || remaining.endsWith('m left') || remaining.endsWith('h left');
   const isNonVeg = l.foodType === 'non_veg';
-  const photo = l.imageUrl || '/images/hero-mess.jpg';
+  const photo = resolveMediaUrl(l.imageUrl);
 
   return (
     <Link className="card listing-card with-photo" to={`/listings/${l._id}`}>

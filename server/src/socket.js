@@ -16,9 +16,13 @@ async function isListingParticipant(listingId, userId) {
 }
 
 export function initSocket(httpServer) {
+  const configuredOrigins = env.clientOrigin
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
   const io = new Server(httpServer, {
     cors: {
-      origin: [env.clientOrigin, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: [...new Set([...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'])],
       credentials: true,
     },
   });

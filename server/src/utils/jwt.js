@@ -16,7 +16,7 @@ export function setAuthCookies(res, accessToken, refreshToken) {
   const base = {
     httpOnly: true,
     secure: env.isProd,
-    sameSite: 'lax',
+    sameSite: env.isProd ? 'none' : 'lax',
   };
 
   res.cookie(ACCESS_COOKIE, accessToken, {
@@ -35,7 +35,11 @@ export function setAuthCookies(res, accessToken, refreshToken) {
 }
 
 export function clearAuthCookies(res) {
-  const base = { httpOnly: true, secure: env.isProd, sameSite: 'lax' };
+  const base = {
+    httpOnly: true,
+    secure: env.isProd,
+    sameSite: env.isProd ? 'none' : 'lax',
+  };
   res.clearCookie(ACCESS_COOKIE, { ...base, path: '/' });
   res.clearCookie(REFRESH_COOKIE, { ...base, path: '/api/auth' });
 }

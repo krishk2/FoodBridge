@@ -1,8 +1,18 @@
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+export const apiUrl = (path) => `${API_BASE}/api${path}`;
+
+export const resolveMediaUrl = (url) => {
+  if (!url) return '/images/hero-mess.jpg';
+  if (url.startsWith('/uploads/') && API_BASE) return `${API_BASE}${url}`;
+  return url;
+};
+
 let refreshPromise = null;
 
 async function tryRefreshSession() {
   if (!refreshPromise) {
-    refreshPromise = fetch('/api/auth/refresh', {
+    refreshPromise = fetch(apiUrl('/auth/refresh'), {
       method: 'POST',
       credentials: 'include',
     })
@@ -19,7 +29,7 @@ const SKIP_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/
 
 export async function api(path, options = {}, allowRetry = true) {
   const isFormData = options.body instanceof FormData;
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...options,
     credentials: 'include',
     headers: {

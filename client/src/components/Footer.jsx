@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Leaf, Mail, Phone, MapPin } from 'lucide-react';
+import { apiUrl } from '../api/client.js';
 
 export default function Footer() {
   return (
@@ -76,7 +77,7 @@ export default function Footer() {
         <div className="footer-legal">
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
-          <a href="/api/health" target="_blank" rel="noreferrer">
+          <a href={apiUrl('/health')} target="_blank" rel="noreferrer">
             API Status
           </a>
         </div>

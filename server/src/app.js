@@ -12,7 +12,13 @@ import { env } from './config/env.js';
 
 export function createApp() {
   const app = express();
-  const allowedOrigins = [env.clientOrigin, 'http://localhost:5173', 'http://127.0.0.1:5173'];
+  const configuredOrigins = env.clientOrigin
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  const allowedOrigins = [
+    ...new Set([...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173']),
+  ];
 
   app.set('trust proxy', 1);
   app.use(

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, Routes, Route, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Leaf, Plus, Upload } from 'lucide-react';
 import { io } from 'socket.io-client';
-import { get, post, patch, del, uploadImage } from './api/client.js';
+import { API_BASE, apiUrl, get, post, patch, del, resolveMediaUrl, uploadImage } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider, useToast } from './context/ToastContext.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -58,7 +58,7 @@ function DocumentTitle() {
 }
 
 function createAuthedSocket() {
-  return io({ withCredentials: true, transports: ['websocket', 'polling'] });
+  return io(API_BASE || undefined, { withCredentials: true, transports: ['websocket', 'polling'] });
 }
 
 function SocketNotifier() {
@@ -405,7 +405,7 @@ function Detail() {
       <p className="sub">{listing.description}</p>
       <img
         className="detail-photo"
-        src={listing.imageUrl || '/images/hero-mess.jpg'}
+        src={resolveMediaUrl(listing.imageUrl)}
         alt={listing.title}
       />
 
@@ -1069,7 +1069,7 @@ function ListingForm({ mode = 'create' }) {
           />
         </div>
       </label>
-      {imageUrl && <img src={imageUrl} alt="Meal preview" className="upload-preview" />}
+      {imageUrl && <img src={resolveMediaUrl(imageUrl)} alt="Meal preview" className="upload-preview" />}
       <div className="photo-picker">
         {mealImagePresets.map((preset) => (
           <button
@@ -1584,7 +1584,7 @@ function Predict() {
       <div className="card ml-train-box">
         <div className="chat-head">
           <strong>Online fine-tune for your college / mess</strong>
-          <a href="/api/ml/template" download="foodbridge_mess_template.csv" className="textlink">
+          <a href={apiUrl('/ml/template')} download="foodbridge_mess_template.csv" className="textlink">
             Download sample CSV template
           </a>
         </div>

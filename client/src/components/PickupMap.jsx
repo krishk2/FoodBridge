@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Navigation, ExternalLink, MapPin } from 'lucide-react';
+import { resolveMediaUrl } from '../api/client.js';
 
 const DEFAULT_CENTER = [17.4455, 78.3498]; // Hyderabad campus area
 
@@ -272,7 +273,7 @@ export function AllListingsMap({ listings }) {
       pts.push([lat, lng]);
 
       const color = item.foodType === 'non_veg' ? '#b42318' : '#1d5e3b';
-      const photo = item.imageUrl || '/images/hero-mess.jpg';
+      const photo = resolveMediaUrl(item.imageUrl);
       L.marker([lat, lng], { icon: makePin(color, item.foodType === 'non_veg' ? 'N' : 'V') })
         .bindPopup(
           `<div class="map-popup">
