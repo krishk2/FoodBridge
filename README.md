@@ -111,7 +111,23 @@ npm run build     # Vite production bundle
 
 ## Screenshots
 
-Add screenshots under `docs/screenshots/` before final submission (e.g., landing page, mess board, campus map with directions, live chat, and ML predictor).
+### Landing Page
+![FoodBridge Landing Page](docs/screenshots/01-landing.png)
+
+### Mess Board (Veg / Non-Veg, Meal Slots & Filters)
+![FoodBridge Mess Board](docs/screenshots/02-mess-board.png)
+
+### Campus Surplus Map (OpenStreetMap + Leaflet)
+![FoodBridge Campus Map](docs/screenshots/03-campus-map.png)
+
+### Listing Detail (Meal Photo, Pickup Window & Directions)
+![FoodBridge Listing Detail](docs/screenshots/04-listing-detail.png)
+
+### Real ML Surplus Predictor (Ridge Regression + Per-Mess Fine-Tuning)
+![FoodBridge ML Predictor](docs/screenshots/05-ml-predictor.png)
+
+### Sign In (Email/Password, Demo Autofill & Google OAuth)
+![FoodBridge Login](docs/screenshots/06-login.png)
 
 ## Known Limitations
 
