@@ -1,5 +1,8 @@
 # FoodBridge — College Mess Surplus Rescue
 
+**Live Demo:** https://foodbridge-1-sigma.vercel.app  
+**GitHub Repository:** https://github.com/krishk2/FoodBridge
+
 FoodBridge connects **Indian college hostel messes** (boys mess, girls mess, canteens, and dining halls) with nearby **NGOs, shelters, and volunteer chapters** to rescue untouched surplus food before it goes to waste — *Annadanam made simple on campus*.
 
 ## Problem & Solution
