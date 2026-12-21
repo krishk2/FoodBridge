@@ -33,3 +33,12 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0);
   });
 }
+
+process.on('unhandledRejection', (err) => {
+  console.error('[FoodBridge UnhandledRejection]', err);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[FoodBridge UncaughtException]', err);
+  process.exit(1);
+});

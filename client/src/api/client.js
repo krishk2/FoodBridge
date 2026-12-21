@@ -39,7 +39,12 @@ export async function api(path, options = {}, allowRetry = true) {
     }
   }
 
-  const data = await response.json().catch(() => ({ message: 'Unexpected server response' }));
+  const data = await response.json().catch(() => ({
+    message:
+      response.status >= 500
+        ? 'API server is starting up or unreachable — wait a moment and try again.'
+        : 'Unexpected server response',
+  }));
   if (!response.ok) throw new Error(data.message || 'Request failed');
   return data;
 }
