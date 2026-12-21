@@ -161,3 +161,8 @@ npm run build     # Vite production bundle
    - **How Code0 helped:** Used Code0's Git Helper to troubleshoot commit/staging issues and organize FoodBridge's history into clean, readable, phase-based commits.
    - **What I independently verified:** Checked `git status`, `git check-ignore server/.env` (confirming credentials were never committed), and verified `origin/main` sync with no stray secrets or broken commits.
    - **Outcome:** Clean, reviewable GitHub commit history synced to `origin/main`.
+
+5. **Interview Mode & Task Creation for Feature Prioritization**
+   - **How Code0 helped:** Used Code0's interview workflow and task creation to clarify requirements upfront, break work into prioritized phases (security & auth hardening, media uploads & notifications, verification, CI/CD, tooling), and track objectives systematically during development.
+   - **What I independently verified:** Checked each completed task against concrete acceptance criteria (e.g., cookie session persistence, single-use refresh rotation, unverified account `403` block, MIME-checked uploads, passing tests, and production build) before marking work complete.
+   - **Outcome:** Clear roadmap execution without scope creep, keeping core campus mess rescue features shippable first while documenting future phases accurately.
