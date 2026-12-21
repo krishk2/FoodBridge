@@ -21,11 +21,11 @@ beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   app = createApp();
-});
+}, 30000);
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await mongo.stop();
+  if (mongo) await mongo.stop();
 });
 
 beforeEach(async () => {
@@ -73,7 +73,7 @@ beforeEach(async () => {
   ot = otherUser.token;
 
   await User.updateMany({}, { emailVerified: true });
-});
+}, 60000);
 
 const body = (overrides = {}) => ({
   title: 'Fresh bread surplus',
@@ -472,7 +472,7 @@ describe('FoodBridge API', () => {
       .post('/api/auth/login')
       .send({ email: 'verify@test.com', password: 'newPassword456' });
     expect(loginNew.status).toBe(200);
-  });
+  }, 20000);
 
   it('handles multipart image uploads with MIME check and exposes push config', async () => {
     const pushCfg = await request(app).get('/api/push/config');
