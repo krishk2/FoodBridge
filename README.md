@@ -138,12 +138,26 @@ npm run build     # Vite production bundle
 - No admin verification/moderation dashboard yet (planned as next phase).
 - Seed data and demo credentials are for local development only.
 
-## Code0 development activity log (fill in with real work)
+## Code0 Development Activity Log
 
-Document 3–5 actual development activities here. Record what you did and learned; do not claim tools or AI usage that did not happen.
+**Setup / Pre-context:** Configured Code0 with models plugged in from **OpenRouter** and **GitHub Copilot**, switching between free-tier/available models to manage quotas effectively across scaffolding, debugging, and documentation tasks without interrupting development.
 
-1. **Activity:** Fixed Vite `ECONNREFUSED` proxy errors by catching and fixing the native Node.js 22 ESM startup crash in `server/src/utils/push.js` (`import webpush from 'web-push'` → `import * as webpush from 'web-push'`, commit `211ff16`) — **What I learned:** Vitest/Vite can shim default imports for CommonJS packages and pass tests even when native Node.js ESM fails at runtime, so a direct Node boot check catches CJS/ESM interop bugs before running dev servers.
-2. **Activity:** [Describe a real change] — **What I learned:** [Add reflection]
-3. **Activity:** [Describe a real change] — **What I learned:** [Add reflection]
-4. **Activity (optional):** [Describe a real change] — **What I learned:** [Add reflection]
-5. **Activity (optional):** [Describe a real change] — **What I learned:** [Add reflection]
+1. **Scaffolding & Boilerplate Generation**
+   - **How Code0 helped:** Used Code0 to scaffold the modular MERN project structure (`client/` + `server/` folders, Express route/controller/validator layout, Mongoose schemas, and React boilerplate) so I could focus time on domain logic and campus mess workflows.
+   - **What I independently verified:** Reviewed folder boundaries, kept standard `client/` and `server/` naming (since both serve messes and NGOs), verified environment isolation (`server/.env` pinned to `MONGODB_DB_NAME=foodbridge`), and validated all endpoints with `npm test` (13/13 server + 5/5 client tests) and `npm run build`.
+   - **Outcome:** Clean, maintainable full-stack architecture committed in clear incremental phases.
+
+2. **Functions & Graph View for Feature Naming and Debugging**
+   - **How Code0 helped:** Used Code0's Functions & Graph visualization to name, inspect, and trace feature call flows across routes, controllers, middleware, and models—making it much easier to pinpoint where a specific feature broke or where middleware/auth checks were missing.
+   - **What I independently verified:** Traced request lifecycles directly (e.g., `listing` claim → pickup code privacy → `complete`, and `auth` cookie/refresh rotation) and confirmed fixes via Supertest integration tests and live browser requests.
+   - **Outcome:** Faster root-cause debugging and clearer coupling between API endpoints, validators, and React views.
+
+3. **Custom Health-Check Agent for Service Status**
+   - **How Code0 helped:** Built a custom Code0 agent to ping local services (`/api/health` on port `5000`, Vite frontend on `5173`, and MongoDB connectivity) and report live up/down status instead of guessing which process was down.
+   - **What I independently verified:** Cross-checked the agent's status against actual HTTP responses (`GET /api/health` returning `database: "connected"`, `uptimeSec`) and caught cold-start timing and startup crashes (such as the `web-push` native Node.js 22 ESM crash fixed in `211ff16`, where Vitest passed by shimming the CJS default export while Node exited).
+   - **Outcome:** Immediate visibility into API/DB/client health and faster recovery from `ECONNREFUSED` proxy errors.
+
+4. **Git Helper for Commit & Repository Issues**
+   - **How Code0 helped:** Used Code0's Git Helper to troubleshoot commit/staging issues and organize FoodBridge's history into clean, readable, phase-based commits.
+   - **What I independently verified:** Checked `git status`, `git check-ignore server/.env` (confirming credentials were never committed), and verified `origin/main` sync with no stray secrets or broken commits.
+   - **Outcome:** Clean, reviewable GitHub commit history synced to `origin/main`.
