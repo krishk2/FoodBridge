@@ -17,6 +17,7 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.use(
     helmet({
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
       contentSecurityPolicy: {
         directives: {
@@ -48,6 +49,7 @@ export function createApp() {
           ],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           objectSrc: ["'none'"],
+          ...(env.isProd ? {} : { upgradeInsecureRequests: null }),
         },
       },
     }),
